@@ -206,100 +206,16 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 .online-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #d9b25f55;padding-bottom:12px;margin-bottom:16px}
 .online-head h2{margin:0;color:#e4c77f;font-size:22px}.online-muted{color:#a9bbc0;font-size:13px}.online-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.online-card{border:1px solid #ffffff20;border-radius:10px;padding:12px;background:#ffffff08;min-width:0}.online-card h3{margin:0 0 9px;color:#e4c77f;font-size:15px}.online-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.online-row input{min-width:0;flex:1;width:auto;min-height:40px}.online-row button{min-height:40px}.online-status{min-height:22px;color:#e4c77f;font-size:13px;margin:8px 0}.online-player{padding:9px;border-top:1px solid #ffffff18;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:13px}.online-player strong{color:#fff}.online-hand{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.online-cardface{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:45px;padding:4px;border-radius:5px;background:#fdfcf8;color:#17202a;font-weight:700;box-shadow:0 2px 5px #0007}.online-cardface.red{color:#b3202e}.online-cardface.hidden-card{background:repeating-linear-gradient(45deg,#a3222e 0 4px,#751821 4px 8px);border:2px solid #fdfcf8}.online-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.online-actions button{min-width:90px}.online-leader-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid #ffffff18;font-size:13px}.online-leader-row span:last-child{text-align:right;font-variant-numeric:tabular-nums}.online-note{font-size:12px;color:#9fb3b9;line-height:1.5}.online-room-code{font-size:24px;letter-spacing:.18em;color:#f0d48b;font-weight:800}.online-error{color:#ff9da3}.online-success{color:#9be0b1}
 @media(max-width:620px){.online-grid{grid-template-columns:1fr}.online-head h2{font-size:18px}.online-shell{padding:12px}.online-row button{flex:1}}
-/* Online table: compact casino layout, designed mobile-first for portrait screens. */
-#onlinePanel{padding:clamp(8px,2vw,22px)}
-.online-shell{width:min(1080px,100%);min-height:min(760px,calc(100dvh - 32px));display:flex;flex-direction:column}
-.online-head{flex:none}.online-head .online-muted{display:none}
-#onlineStatus{flex:none}
-#onlineGame{min-height:0;display:flex;flex-direction:column;gap:12px}
-#onlineGame[hidden]{display:none}
-.online-room-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:12px;min-height:0;flex:1}
-.online-felt{position:relative;min-height:410px;padding:18px;border:9px solid #624329;border-radius:48% / 16%;background:radial-gradient(ellipse at 50% 38%,#1b5b58,#0b302f 72%);box-shadow:inset 0 0 0 2px #d9b25f88,inset 0 0 35px #0008,0 12px 28px #0005;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
-.online-felt:before{content:"";position:absolute;inset:9px;border:1px solid #d9b25f55;border-radius:48% / 16%;pointer-events:none}
-.online-dealer{position:relative;z-index:1;text-align:center;padding:8px 8px 14px}
-.online-dealer-label,.online-seat-label{font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#e5cb8d}
-.online-dealer .online-hand{justify-content:center;min-height:60px}
-.online-seats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
-.online-seat{min-width:0;min-height:116px;padding:9px 6px;border:1px solid #ffffff2b;border-radius:12px;background:#041b1c88;text-align:center;box-shadow:0 5px 16px #0003}
-.online-seat.me{border-color:#e5c77d;background:#e5c77d17;box-shadow:0 0 0 1px #e5c77d33,0 5px 18px #0005}
-.online-seat .online-seat-name{font:700 12px/1.2 system-ui,sans-serif;color:#fff;overflow-wrap:anywhere}
-.online-seat .online-seat-meta{font:10px/1.35 system-ui,sans-serif;color:#bfd0c9;margin-top:4px}
-.online-seat .online-hand{justify-content:center;gap:3px;margin:7px 0 2px}
-.online-cardface{min-width:clamp(25px,3.5vw,38px);height:clamp(36px,5vw,52px);font-size:13px;border:1px solid #e8e4d8}
-.online-cardface.hidden-card{border:2px solid #fdfcf8}
-.online-sidebar{display:flex;flex-direction:column;gap:10px;min-width:0}
-.online-sidebar .online-card{background:#ffffff08}
-.online-room-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font:12px system-ui,sans-serif;color:#c6d4d0}
-.online-room-top .online-room-code{font-size:18px}
-.online-turn{padding:10px 12px;border:1px solid #d9b25f66;border-radius:10px;background:#d9b25f14;color:#f3d995;font:700 13px system-ui,sans-serif;text-align:center}
-.online-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.online-actions button{flex:1;min-width:76px;min-height:42px;border-radius:9px;font:700 13px system-ui,sans-serif}
-.online-actions button.go{background:linear-gradient(#f0d48b,#c79c4a);border-color:#f4dda8;color:#14232a}
-.online-actions input{width:100px;min-width:0;flex:1;min-height:42px}
-.online-room-statusline{font:12px system-ui,sans-serif;color:#b9c9c4}
-.online-room-statusline strong{color:#f0d48b}
-.online-player{display:none}
-.online-room-layout+.online-note{display:none}
-.online-room-layout .online-muted{color:#b9c9c4}
-.online-table-view .online-shell{width:100%;height:100dvh;min-height:0;max-width:none;margin:0;border:0;border-radius:0;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));box-shadow:none}
-.online-table-view#onlinePanel{padding:0;overflow:hidden;background:#061b20}
-.online-table-view .online-head{padding-bottom:7px;margin-bottom:4px}
-.online-table-view #onlineGame{flex:1;overflow:hidden}.online-table-view #onlineGame>.online-grid:nth-child(2){height:100%;overflow:hidden}.online-table-view #onlineGame>.online-grid:nth-child(2)>.online-card:first-child{height:100%;overflow:hidden}.online-table-view #onlineTable{height:100%}
-.online-table-view .online-room-layout{flex:1;grid-template-columns:minmax(0,1fr) 220px;min-height:0}
-.online-table-view .online-felt{min-height:0}
-.online-table-view #onlineStatus{margin:3px 0;min-height:16px}
-.online-table-view #onlineAuth{max-width:560px;margin:auto}
-.online-has-room #onlineGame>.online-grid:first-child{display:none}
-.online-has-room #onlineGame>.online-grid:nth-child(2){display:block;margin:0!important}.online-has-room #onlineGame>.online-grid:nth-child(2)>.online-card:nth-child(2){display:none}.online-has-room #onlineGame>.online-grid:nth-child(2)>.online-card:first-child{padding:0;border:0;background:transparent}.online-has-room #onlineTable{width:100%}
-@media(max-width:700px){
- #onlinePanel{padding:0;overflow:auto}
- #onlinePanel:not(.online-table-view){padding:8px}
- .online-shell{width:100%;min-height:calc(100dvh - 16px);padding:12px;border-radius:14px}
- .online-room-layout{grid-template-columns:1fr;gap:8px}
- .online-felt{min-height:clamp(340px,53dvh,520px);padding:12px 7px;border-width:7px;border-radius:28px}
- .online-felt:before{inset:6px;border-radius:22px}
- .online-dealer{padding:4px 4px 10px}
- .online-seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
- .online-seat{min-height:105px;padding:7px 4px}
- .online-seat .online-seat-name{font-size:11px}
- .online-seat .online-seat-meta{font-size:9px}
- .online-cardface{min-width:29px;height:42px;font-size:12px}
- .online-sidebar{gap:7px}
- .online-sidebar .online-card{padding:9px}
- .online-table-view#onlinePanel{position:fixed;inset:0;overflow:hidden}
- .online-table-view .online-shell{height:100dvh;height:100svh;min-height:0;padding:max(6px,env(safe-area-inset-top)) 8px max(7px,env(safe-area-inset-bottom));border-radius:0}
- .online-table-view .online-head{margin:0;padding:4px 2px 7px}
- .online-table-view .online-head h2{font-size:16px}
- .online-table-view .online-head button{padding:6px 10px;font-size:12px}
- .online-table-view #onlineGame{gap:6px;overflow:hidden}
- .online-table-view .online-room-layout{display:flex;flex-direction:column;gap:6px;overflow:hidden;height:100%}
- .online-table-view .online-felt{flex:1;min-height:0;padding:9px 5px;border-radius:22px;justify-content:space-between}
- .online-table-view .online-dealer{padding:2px 2px 6px}
- .online-table-view .online-dealer .online-hand{min-height:48px;margin:4px 0}
- .online-table-view .online-cardface{min-width:29px;height:42px}
- .online-table-view .online-seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
- .online-table-view .online-seat{min-height:88px;padding:5px 3px;border-radius:8px}
- .online-table-view .online-seat .online-hand{margin:4px 0 0;gap:2px}
- .online-table-view .online-seat .online-cardface{min-width:25px;height:36px;font-size:11px}
- .online-table-view .online-seat .online-seat-meta{font-size:8px;margin-top:2px}
- .online-table-view .online-sidebar{flex:none;gap:5px}
- .online-table-view .online-sidebar .online-card{padding:7px 8px}
- .online-table-view .online-actions{margin:0;gap:5px}
- .online-table-view .online-actions button{min-height:43px;padding:7px 5px;font-size:12px}
- .online-table-view .online-room-top{font-size:11px}
- .online-table-view .online-room-top .online-room-code{font-size:16px}
- .online-table-view #onlineStatus{font-size:11px}
-}
 </style>
 <section id="onlinePanel" hidden aria-label="Online multiplayer">
  <div class="online-shell">
-  <div class="online-head"><div><h2>blackJ <span style="color:#9eb6b0;font-size:13px;font-weight:400">/ ONLINE</span></h2></div><div style="display:flex;gap:7px"><button id="onlineTableMode" type="button" hidden>Table view</button><button id="onlineClose" type="button">Close ✕</button></div></div>
+  <div class="online-head"><div><h2>blackJ · Online table</h2><div class="online-muted">Private rooms · persistent player profiles · server-controlled cards</div></div><button id="onlineClose" type="button">Close ✕</button></div>
   <div id="onlineAuth">
    <div class="online-grid">
     <div class="online-card"><h3>Log in</h3><div class="online-row"><input id="onlineLoginName" autocomplete="username" maxlength="18" placeholder="Username"><input id="onlineLoginPass" type="password" autocomplete="current-password" placeholder="Password"></div><div class="online-row"><button id="onlineLogin" class="go">Log in</button></div></div>
     <div class="online-card"><h3>Create account</h3><div class="online-row"><input id="onlineRegName" autocomplete="username" maxlength="18" placeholder="Username"><input id="onlineRegPass" type="password" autocomplete="new-password" placeholder="Password (8+ characters)"></div><div class="online-row"><button id="onlineRegister" class="go">Register</button></div></div>
    </div>
-
+   <p class="online-note">Usernames: 3–18 letters, numbers or underscores. Passwords are stored as bcrypt hashes. Your bankroll and match statistics are saved to the server database.</p>
   </div>
   <div id="onlineGame" hidden>
    <div class="online-grid">
@@ -310,7 +226,7 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
     <div class="online-card"><h3>Table</h3><div id="onlineTable"><p class="online-muted">You are not seated at a table.</p></div></div>
     <div class="online-card"><h3>Persistent leaderboard</h3><div id="onlineLeaderboard" class="online-muted">Loading…</div></div>
    </div>
-
+   <p class="online-note">Online mode uses a separate server-authoritative table. It supports 2–6 human players, private room codes, hit, stand, double, split (up to four hands) and late surrender. The dealer stands on all 17s. The online mode does not currently include AI seats, insurance, or local auto-play.</p>
   </div>
   <div id="onlineStatus" class="online-status" role="status" aria-live="polite"></div>
  </div>
@@ -831,7 +747,6 @@ addEventListener('keydown',e=>{
 $('view').onclick=()=>{dealerViewLocked=false;full=!full;$('view').setAttribute('aria-pressed',full);$('view').textContent=full?'Follow the turn':'Whole table';render(false)};
 $('tableMode').onclick=()=>{
  tableMode=!tableMode;
- if(!$('onlinePanel').hidden&&onlineRoom){$('onlinePanel').classList.toggle('online-table-view',tableMode);$('onlineTableMode').textContent=tableMode?'Exit table view':'Table view';}
  if(!tableMode)stopKeepPlaying();
  document.body.classList.toggle('table-mode',tableMode);
  $('tableMode').setAttribute('aria-pressed',String(tableMode));$('tableMode').textContent=tableMode?'Exit table mode':'Table mode';
@@ -878,33 +793,22 @@ function escapeOnline(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;
 function renderOnlineLeaderboard(rows){$('onlineLeaderboard').innerHTML=rows.length?rows.map((r,i)=>`<div class="online-leader-row"><span>${i+1}.</span><strong>${escapeOnline(r.username)}</strong><span>${Number(r.bankroll).toFixed(2)}<br><small>Net ${Number(r.net)>=0?'+':''}${Number(r.net).toFixed(2)}</small></span></div>`).join(''):'No scores yet.';}
 function onlineCard(c){if(c?.hidden)return '<span class="online-cardface hidden-card">▧</span>';return `<span class="online-cardface ${'♥♦'.includes(c.s)?'red':''}">${escapeOnline(c.r)}${escapeOnline(c.s)}</span>`;}
 function renderOnlineRoom(){
- const root=$('onlineTable'),panel=$('onlinePanel'),mode=$('onlineTableMode');
- if(!onlineRoom){panel.classList.remove('online-has-room');mode.hidden=true;root.innerHTML='<div class="online-card"><div class="online-muted">No active table</div></div>';$('onlineRoomStatus').textContent='Create a room or join a friend.';return;}
- const r=onlineRoom;panel.classList.add('online-has-room');mode.hidden=false;
- $('onlineRoomStatus').innerHTML=`Room <strong>${escapeOnline(r.code)}</strong> · ${r.players.length}/6`;
- const phaseLabel=r.phase==='play'?'IN PLAY':r.phase==='dealer'?'DEALER':r.phase==='settled'?'ROUND COMPLETE':'BETTING';
- const dealerHtml=`<div class="online-dealer"><div class="online-dealer-label">Dealer</div><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div>${r.dealerTotal!==undefined?`<div class="online-muted">${r.dealerTotal}</div>`:''}</div>`;
- const seats=r.players.map(p=>{
-  const mine=p.userId===onlineUserId;
-  const hands=p.hands.map((h,i)=>`<div class="online-hand">${h.cards.map(onlineCard).join('')}</div><div class="online-seat-meta">${h.total!==undefined?'Hand '+(i+1)+' · '+h.total:''}${h.result?' · '+escapeOnline(h.result.label):''}</div>`).join('');
-  return `<div class="online-seat ${mine?'me':''}"><div class="online-seat-name">${escapeOnline(p.name)}${mine?' · YOU':''}${p.userId===r.hostId?' ♛':''}</div><div class="online-seat-meta">${p.online?'':'Offline · '}${Number(p.bankroll).toFixed(0)} chips · bet ${Number(p.bet).toFixed(0)}</div>${hands||'<div class="online-seat-meta">Waiting for deal</div>'}</div>`;
- }).join('');
- const me=r.players.find(p=>p.userId===onlineUserId);
- let controls='';
- if(me){
-  if(r.phase==='lobby'||r.phase==='settled')controls=`<div class="online-actions"><input id="onlineBetAmount" type="number" min="1" max="${me.bankroll}" value="${Math.min(25,Math.max(1,me.bankroll))}" aria-label="Your bet"><button id="onlineSetBet" ${me.bankroll<1?'disabled':''}>Set bet</button>${me.bankroll<1?'<button id="onlineTopup">Top up +1000</button>':''}${r.host?'<button id="onlineStart" class="go">Deal</button>':''}<button id="onlineLeave">Leave</button></div>`;
-  else if(r.phase==='play'&&r.currentUserId===onlineUserId)controls=`<div class="online-turn">YOUR TURN · HAND ${(r.currentHand||0)+1}</div><div class="online-actions"><button data-online-action="hit" class="go">Hit</button><button data-online-action="stand" class="go">Stand</button><button data-online-action="double">Double</button><button data-online-action="split">Split</button><button data-online-action="surrender">Surrender</button></div>`;
-  else if(r.phase==='play')controls=`<div class="online-turn">Waiting for ${escapeOnline(r.players.find(p=>p.userId===r.currentUserId)?.name||'next player')}</div>`;
+ const root=$('onlineTable');if(!onlineRoom){root.innerHTML='<p class="online-muted">You are not seated at a table.</p>';$('onlineRoomStatus').textContent='Create a room or join a friend’s room.';return;}
+ const r=onlineRoom; $('onlineRoomStatus').innerHTML=`Room code: <span class="online-room-code">${escapeOnline(r.code)}</span> · ${r.players.length}/6 players`;
+ let html=`<div class="online-muted">${r.phase==='play'?'Round in progress':r.phase==='dealer'?'Dealer turn':r.phase==='settled'?'Round settled':'Waiting for bets'}${r.host?' · You are host':''}</div><div style="margin:8px 0"><strong>Dealer</strong><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div>${r.dealerTotal!==undefined?'Total: '+r.dealerTotal:''}</div>`;
+ for(const p of r.players){html+=`<div class="online-player"><div><strong>${escapeOnline(p.name)}</strong> ${p.userId===r.hostId?'👑':''} ${p.online?'':'(disconnected)'}<br>Bankroll ${Number(p.bankroll).toFixed(2)} · Bet ${Number(p.bet).toFixed(2)}${p.hands.map((h,i)=>`<div class="online-hand">${h.cards.map(onlineCard).join('')}<span class="online-muted">Hand ${i+1}: ${h.total}${h.result?' · '+escapeOnline(h.result.label)+' ('+(h.result.net>=0?'+':'')+Number(h.result.net).toFixed(2)+')':''}</span></div>`).join('')}</div><span>${p.ready?'Ready':'Bet needed'}</span></div>`;}
+ const me=r.players.find(p=>p.userId===onlineUserId);if(me){
+  if(r.phase==='lobby'||r.phase==='settled')html+=`<div class="online-actions"><input id="onlineBetAmount" type="number" min="1" max="${me.bankroll}" value="${Math.min(25,Math.max(1,me.bankroll))}" aria-label="Your bet"><button id="onlineSetBet" ${me.bankroll<1?'disabled':''}>Set bet</button>${me.bankroll<1?'<button id="onlineTopup">Top up +1000</button>':''}<button id="onlineLeave">Leave table</button></div>`;
+  else if(r.phase==='play'&&r.currentUserId===onlineUserId){html+=`<div class="online-status online-success">Your turn · hand ${(r.currentHand||0)+1}</div><div class="online-actions"><button data-online-action="hit" class="go">Hit</button><button data-online-action="stand" class="go">Stand</button><button data-online-action="double">Double</button><button data-online-action="split">Split</button><button data-online-action="surrender">Surrender</button></div>`;}
+  else if(r.phase==='play')html+='<div class="online-muted">Waiting for '+escapeOnline(r.players.find(p=>p.userId===r.currentUserId)?.name||'next player')+'…</div>';
  }
- root.innerHTML=`<div class="online-room-layout"><div class="online-felt">${dealerHtml}<div class="online-seats">${seats}</div></div><aside class="online-sidebar"><div class="online-room-top"><span>ROOM <strong class="online-room-code">${escapeOnline(r.code)}</strong></span><span>${phaseLabel} · ${r.players.length}/6</span></div><div class="online-card"><div class="online-room-statusline">${r.host?'You are hosting':'Connected'} · ${r.players.filter(p=>p.ready).length}/${r.players.length} ready</div>${controls}</div><div class="online-card"><div class="online-room-statusline">Your balance <strong>${me?Number(me.bankroll).toFixed(2):'—'}</strong></div><div class="online-actions"><button id="onlineLeaveSecondary">Leave table</button></div></div></aside></div>`;
+ root.innerHTML=html;
  const bet=$('onlineSetBet');if(bet)bet.onclick=()=>onlineSend('bet',{amount:Number($('onlineBetAmount').value)});
- const start=$('onlineStart');if(start)start.onclick=()=>onlineSend('start');
+ 
  const topup=$('onlineTopup');if(topup)topup.onclick=()=>onlineSend('topup');
- const leave=()=>onlineSend('leave');const leaveBtn=$('onlineLeave');if(leaveBtn)leaveBtn.onclick=leave;const leave2=$('onlineLeaveSecondary');if(leave2)leave2.onclick=leave;
+ const leave=$('onlineLeave');if(leave)leave.onclick=()=>onlineSend('leave');
  root.querySelectorAll('[data-online-action]').forEach(b=>b.onclick=()=>onlineSend('action',{action:b.dataset.onlineAction}));
 }
-$('onlineTableMode').onclick=()=>{const on=!$('onlinePanel').classList.contains('online-table-view');$('onlinePanel').classList.toggle('online-table-view',on);$('onlineTableMode').textContent=on?'Exit table view':'Table view';};
-
 if(onlineToken){$('onlineAuth').hidden=true;$('onlineGame').hidden=false;}
 
-</script></body></html>
+</script><script src="/online-table.js"></script></body></html>

@@ -13,6 +13,7 @@ style.textContent = `
 .ot-seat .online-hand,.ot-dealer .online-hand{justify-content:center;gap:3px}
 @media(max-width:700px){.ot-felt{border-radius:18px;display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:6px;padding:8px;min-height:0}
 .ot-dealer{position:static;width:100%}.ot-seat{position:static;transform:none;width:47%}}`;
+style.textContent += 'body #onlinePanel{backdrop-filter:none}';
 document.head.append(style);
 const view = document.createElement('div');
 view.id = 'otable'; view.hidden = true;
@@ -67,7 +68,7 @@ renderOnlineRoom = function () {
     return `<div class="ot-seat ${p.userId === r.currentUserId ? 'turn' : ''} ${p === me ? 'me' : ''}" style="left:${x}%;top:${y - 18}%">${hands}<strong>${esc(p.name)}</strong><br>${p.bankroll.toFixed(2)}<br>${p.bet ? 'Bet ' + p.bet : 'No bet'}${p.online ? '' : ', disconnected'}</div>`;
   }).join('');
   let bar = '';
-  if (me && open) bar = `<input id="otBet" type="number" min="1" max="${me.bankroll}" value="${Math.min(bet, me.bankroll)}" aria-label="Your bet" style="width:90px"><button id="otSet" class="go">Place bet</button>${me.bankroll < 1 ? '<button data-send="topup">Top up +1000</button>' : ''}${r.host && !r.isPublic ? '<button data-send="start" class="go">Deal round</button>' : ''}`;
+  if (me && open) bar = `<input id="otBet" type="number" min="1" max="${me.bankroll}" value="${Math.min(bet, me.bankroll)}" aria-label="Your bet" style="width:90px"><button id="otSet" class="go">Place bet</button>${me.bankroll < 1 ? '<button data-send="topup">Top up +1000</button>' : ''}${me.bet ? '<button id="otSit">Sit out</button>' : ''}`;
   if (mine) {
     const h = me.hands[r.currentHand], two = h && h.cards.length === 2;
     const val = c => c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
@@ -80,13 +81,14 @@ renderOnlineRoom = function () {
   if ($('otBet')) {
     $('otBet').oninput = e => bet = +e.target.value;
     $('otSet').onclick = () => onlineSend('bet', {amount: +$('otBet').value});
+    if ($('otSit')) $('otSit').onclick = () => onlineSend('bet', {amount: 0});
   }
   view.querySelectorAll('[data-send]').forEach(b => b.onclick = () => onlineSend(b.dataset.send));
   view.querySelectorAll('[data-act]').forEach(b => b.onclick = () => onlineSend('action', {action: b.dataset.act}));
   const end = Date.now() + (r.turnMs || r.dealMs);
   const tick = () => {
     const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-    $('otClock').textContent = r.turnMs ? `${mine ? 'Your turn' : 'Turn'}: ${s}s` : r.dealMs ? `Dealing in ${s}s` : open ? 'Place your bets' : '';
+    $('otClock').textContent = r.turnMs ? `${mine ? 'Your turn' : 'Turn'}: ${s}s` : r.dealMs ? `Dealing in ${s}s` : open ? (r.players.some(p => p.bet) ? 'Waiting for a second bet' : 'Place your bets') : '';
   };
   tick(); clock = setInterval(tick, 500);
 };

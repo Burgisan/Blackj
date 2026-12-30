@@ -16,7 +16,8 @@ if (!DATABASE_URL || !SESSION_SECRET) {
 const pool = new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5 });
 const app = express();
 app.use(express.json({ limit: '16kb' }));
-app.use(express.static(__dirname));
+app.get('/', (_req, res) => res.sendFile(__dirname + '/index.html'));
+app.get('/online-table.js', (_req, res) => res.sendFile(__dirname + '/online-table.js'));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'blackJ online' }));
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, path: '/ws', maxPayload: 16 * 1024 });
@@ -64,12 +65,28 @@ function randomCode(){let s='';for(let i=0;i<5;i++)s+='ABCDEFGHJKLMNPQRSTUVWXYZ2
 function roomFor(ws){return ws.roomCode?rooms.get(ws.roomCode):null;}
 function playerFor(room,ws){return room?.players.find(p=>p.userId===String(ws.user.id));}
 function publicRoom(room,viewerId){
-  return {code:room.code,hostId:room.hostId,phase:room.phase,players:room.players.map(p=>({userId:p.userId,name:p.name,bankroll:p.bankroll,bet:p.bet,online:!!p.ws,ready:p.bet>0,
+  return {code:room.code,isPublic:room.isPublic,turnMs:room.turnEnds?Math.max(0,room.turnEnds-Date.now()):0,dealMs:room.dealAt?Math.max(0,room.dealAt-Date.now()):0,hostId:room.hostId,phase:room.phase,players:room.players.map(p=>({userId:p.userId,name:p.name,bankroll:p.bankroll,bet:p.bet,online:!!p.ws,ready:p.bet>0,
     hands:p.hands.map(h=>({cards:h.cards,total:handTotal(h.cards).total,soft:handTotal(h.cards).soft,done:!!h.done,busted:handTotal(h.cards).total>21,result:h.result||null}))})),
     dealer:room.dealer.map((c,i)=>room.holeHidden&&i===1?{hidden:true}:c),dealerTotal:room.holeHidden&&room.dealer.length>1?cardValue(room.dealer[0]):handTotal(room.dealer).total,
     currentUserId:room.currentPlayerId,currentHand:room.handIndex,host:room.hostId===viewerId,note:room.note||''};
 }
-function broadcast(room){for(const p of room.players) if(p.ws) send(p.ws,'room',{room:publicRoom(room,p.userId)});}
+const TURN_MS=30000, DEAL_MS=15000;
+const busyRound=r=>r.phase==='play'||r.phase==='dealer';
+function tableList(){return [...rooms.values()].filter(r=>r.isPublic).map(r=>({code:r.code,players:r.players.map(p=>p.name),playing:busyRound(r)}));}
+function pushTables(){const tables=tableList();for(const ws of wss.clients)if(ws.user&&!ws.roomCode)send(ws,'tables',{tables});}
+// Turn timer (all tables) and automatic deal (public tables).
+function schedule(r){
+  const turn=r.phase==='play'&&r.currentPlayerId?`${r.currentPlayerId}:${r.handIndex}:${current(r)?.hands[r.handIndex]?.cards.length}`:'';
+  if(turn!==r.turnKey){clearTimeout(r.turnTimer);r.turnKey=turn;r.turnEnds=0;
+    if(turn){r.turnEnds=Date.now()+TURN_MS;r.turnTimer=setTimeout(()=>{const p=current(r);if(p&&r.phase==='play'){try{playerAction(r,p,'stand');}catch(e){console.error(e);}}},TURN_MS);}}
+  const ready=!busyRound(r)&&r.players.filter(p=>p.ws&&p.bet>0&&p.bet<=p.bankroll).length>=2;
+  if(!ready){clearTimeout(r.dealTimer);r.dealAt=0;}
+  else if(!r.dealAt){r.dealAt=Date.now()+DEAL_MS;r.dealTimer=setTimeout(()=>{r.dealAt=0;try{startRound(r);}catch(e){r.note=e.message;broadcast(r);}},DEAL_MS);}
+}
+function destroy(r){clearTimeout(r.turnTimer);clearTimeout(r.dealTimer);rooms.delete(r.code);}
+function broadcast(room){if(rooms.get(room.code)!==room)return;schedule(room);for(const p of room.players) if(p.ws) send(p.ws,'room',{room:publicRoom(room,p.userId)});pushTables();}
+function prune(r){r.players=r.players.filter(p=>p.ws);if(!r.players.length){destroy(r);pushTables();return;}if(!r.players.some(p=>p.userId===r.hostId))r.hostId=r.players[0].userId;}
+function seatedElsewhere(uid,code){return [...rooms.values()].some(r=>r.code!==code&&r.players.some(p=>p.userId===uid));}
 function sendError(ws,message){send(ws,'error',{message});}
 function getRoom(ws){const r=roomFor(ws);if(!r||!playerFor(r,ws)){sendError(ws,'You are no longer in that room.');return null;}return r;}
 function current(r){return r.players.find(p=>p.userId===r.currentPlayerId);}
@@ -110,22 +127,22 @@ async function settle(r){
     const refreshed=await pool.query('SELECT id,username,bankroll,wins,losses,pushes,net FROM bj_users WHERE id=$1',[p.userId]);
     if(refreshed.rows[0]){p.bankroll=money(refreshed.rows[0].bankroll);if(p.ws){p.ws.user=profile(refreshed.rows[0]);send(p.ws,'profile',{profile:profile(refreshed.rows[0])});}}
   }
-  r.phase='settled';r.currentPlayerId=null;r.note=dt>21?'Dealer busts.':'Dealer stands on '+dt+'.';broadcast(r);
+  r.phase='settled';r.currentPlayerId=null;r.note=dt>21?'Dealer busts.':'Dealer stands on '+dt+'.';for(const p of r.players)if(p.bet>p.bankroll)p.bet=0;prune(r);broadcast(r);
 }
 function startRound(r){
   if(r.phase!=='lobby'&&r.phase!=='settled')throw Error('A round is already in progress.');
-  if(r.players.length<2)throw Error('At least two players are required.');
-  if(r.players.some(p=>!p.ws))throw Error('Every player must be connected before the round starts.');
-  if(r.players.some(p=>p.bet<=0||p.bet>p.bankroll))throw Error('Every player must place a valid bet first.');
+  const betting=r.players.filter(p=>p.ws&&p.bet>0&&p.bet<=p.bankroll);
+  if(betting.length<2)throw Error('At least two players need to place a bet.');
+  clearTimeout(r.dealTimer);r.dealAt=0;
   if(r.dealer.length)r.discard.push(...r.dealer);
   for(const p of r.players)for(const h of p.hands)r.discard.push(...h.cards);
   r.dealer=[];for(const p of r.players)p.hands=[];
   if(!r.shoe.length)r.shoe=shuffledShoe(6);
   if(r.discard.length>=Math.ceil(6*52*2/3)){r.shoe=shuffleCards([...r.shoe,...r.discard]);r.discard=[];r.note='The full six-deck shoe was collected and reshuffled at two-thirds penetration.';}else r.note='';
-  r.holeHidden=true;r.phase='play';r.currentHand=0;r.turnOrder=r.players.map(p=>p.userId);r.turnIndex=0;r.handIndex=0;
-  for(const p of r.players){p.bankroll=money(p.bankroll-p.bet);p.hands=[{cards:[draw(r)],bet:p.bet,done:false,split:false,surrendered:false,result:null}];}
+  r.holeHidden=true;r.phase='play';r.currentHand=0;r.turnOrder=betting.map(p=>p.userId);r.turnIndex=0;r.handIndex=0;
+  for(const p of betting){p.bankroll=money(p.bankroll-p.bet);p.hands=[{cards:[draw(r)],bet:p.bet,done:false,split:false,surrendered:false,result:null}];}
   r.dealer=[draw(r)];
-  for(const p of r.players)p.hands[0].cards.push(draw(r));
+  for(const p of betting)p.hands[0].cards.push(draw(r));
   r.dealer.push(draw(r));
   if(handTotal(r.dealer).total===21){r.holeHidden=false;settle(r);return;}
   // Natural player hands stand automatically.
@@ -150,7 +167,7 @@ function playerAction(r,p,action){
   if(h.done){r.handIndex++;nextTurn(r);}broadcast(r);
 }
 function leaveRoom(ws){const r=roomFor(ws);if(!r)return;const uid=String(ws.user?.id||'');const departing=r.players.find(p=>p.userId===uid);if(departing)for(const h of departing.hands)r.discard.push(...h.cards);r.players=r.players.filter(p=>p.userId!==uid);ws.roomCode=null;
-  if(!r.players.length){rooms.delete(r.code);return;}
+  if(!r.players.length){destroy(r);pushTables();return;}
   if(r.hostId===uid)r.hostId=r.players[0].userId;
   if(r.phase==='play'&&r.currentPlayerId===uid){r.currentPlayerId=null;r.turnIndex++;r.handIndex=0;nextTurn(r);}
   broadcast(r);
@@ -177,26 +194,24 @@ async function handle(ws,msg){
     const q=await pool.query('SELECT username,bankroll,wins,losses,pushes,net FROM bj_users ORDER BY bankroll DESC,net DESC LIMIT 20');send(ws,'leaderboard',{rows:q.rows.map(x=>({username:x.username,bankroll:money(x.bankroll),wins:Number(x.wins),losses:Number(x.losses),pushes:Number(x.pushes),net:money(x.net)}))});return;
   }
   if(!ws.user)return sendError(ws,'Please log in first.');
+  if(msg.type==='tables'){send(ws,'tables',{tables:tableList()});return;}
+  if((msg.type==='create'||msg.type==='join')&&seatedElsewhere(ws.user.id,msg.type==='join'?String(msg.code||'').toUpperCase():ws.roomCode))return sendError(ws,'This account is already seated at another table.');
   if(msg.type==='create'){
-    const existingRoom=roomFor(ws);if(existingRoom&&existingRoom.phase==='play')return sendError(ws,'Finish the current round before creating or joining another room.');
-    leaveRoom(ws);let code;do{code=randomCode()}while(rooms.has(code));const room={code,hostId:ws.user.id,players:[{userId:ws.user.id,name:ws.user.username,bankroll:ws.user.bankroll,bet:0,hands:[],ws,stats:null}],phase:'lobby',dealer:[],holeHidden:true,shoe:shuffledShoe(6),discard:[],turnOrder:[],turnIndex:0,handIndex:0,currentPlayerId:null,note:'Room created. Share the code with friends.'};rooms.set(code,room);ws.roomCode=code;broadcast(room);return;
+    const existingRoom=roomFor(ws);if(existingRoom&&busyRound(existingRoom))return sendError(ws,'Finish the current round before creating or joining another room.');
+    leaveRoom(ws);let code;do{code=randomCode()}while(rooms.has(code));const room={code,isPublic:msg.public===true,hostId:ws.user.id,players:[{userId:ws.user.id,name:ws.user.username,bankroll:ws.user.bankroll,bet:0,hands:[],ws,stats:null}],phase:'lobby',dealer:[],holeHidden:true,shoe:shuffledShoe(6),discard:[],turnOrder:[],turnIndex:0,handIndex:0,currentPlayerId:null,note:msg.public===true?'Public table open. The deal starts 15 seconds after two players bet.':'Room created. Share the code with friends. The deal starts 15 seconds after two players bet.'};rooms.set(code,room);ws.roomCode=code;broadcast(room);return;
   }
   if(msg.type==='join'){
-    const existingRoom=roomFor(ws);if(existingRoom&&existingRoom.phase==='play')return sendError(ws,'Finish the current round before creating or joining another room.');
-    leaveRoom(ws);const code=String(msg.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const r=rooms.get(code);if(!r)return sendError(ws,'Room not found. Check the code.');if(r.phase==='play')return sendError(ws,'A round is in progress. Join after it finishes.');
-    const existing=r.players.find(p=>p.userId===ws.user.id);if(existing){existing.ws=ws;existing.name=ws.user.username;ws.roomCode=code;broadcast(r);return;}
+    const existingRoom=roomFor(ws);if(existingRoom&&busyRound(existingRoom))return sendError(ws,'Finish the current round before creating or joining another room.');
+    if(ws.roomCode!==String(msg.code||'').toUpperCase())leaveRoom(ws);const code=String(msg.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const r=rooms.get(code);if(!r)return sendError(ws,'Room not found. Check the code.');    const existing=r.players.find(p=>p.userId===ws.user.id);if(existing){existing.ws=ws;existing.name=ws.user.username;ws.roomCode=code;broadcast(r);return;}
     if(r.players.length>=6)return sendError(ws,'This table is full (six players maximum).');
     r.players.push({userId:ws.user.id,name:ws.user.username,bankroll:ws.user.bankroll,bet:0,hands:[],ws,stats:null});ws.roomCode=code;broadcast(r);return;
   }
-  if(msg.type==='leave'){const r=roomFor(ws);if(r&&r.phase==='play')return sendError(ws,'You cannot leave during a live round. You can leave after it settles.');leaveRoom(ws);send(ws,'left');return;}
+  if(msg.type==='leave'){const r=roomFor(ws);if(r&&busyRound(r)&&playerFor(r,ws)?.hands.length)return sendError(ws,'You cannot leave during a live round. You can leave after it settles.');leaveRoom(ws);send(ws,'left');return;}
   if(msg.type==='bet'){
-    const r=getRoom(ws);if(!r)return;if(r.phase!=='lobby'&&r.phase!=='settled')return sendError(ws,'Betting is closed for this round.');const p=playerFor(r,ws),v=Number(msg.amount);if(!Number.isFinite(v)||v<1||v>p.bankroll||v>1000000)return sendError(ws,'Bet must be between 1 and your available bankroll.');p.bet=money(v);r.phase='lobby';broadcast(r);return;
+    const r=getRoom(ws);if(!r)return;if(r.phase!=='lobby'&&r.phase!=='settled')return sendError(ws,'Betting is closed for this round.');const p=playerFor(r,ws),v=Number(msg.amount);if(!Number.isFinite(v)||(v!==0&&v<1)||v>p.bankroll||v>1000000)return sendError(ws,'Bet must be between 1 and your available bankroll.');p.bet=money(v);r.phase='lobby';broadcast(r);return;
   }
   if(msg.type==='topup'){
     const r=getRoom(ws);if(!r)return;if(r.phase==='play'||r.phase==='dealer')return sendError(ws,'Top-ups are only available between rounds.');const p=playerFor(r,ws);p.bankroll=money(p.bankroll+1000);await pool.query('UPDATE bj_users SET bankroll=$1 WHERE id=$2',[p.bankroll,p.userId]);ws.user.bankroll=p.bankroll;send(ws,'profile',{profile:ws.user});broadcast(r);return;
-  }
-  if(msg.type==='start'){
-    const r=getRoom(ws);if(!r)return;if(r.hostId!==ws.user.id)return sendError(ws,'Only the room host can start the round.');try{startRound(r);}catch(e){return sendError(ws,e.message);}return;
   }
   if(msg.type==='action'){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws);try{playerAction(r,p,String(msg.action||''));}catch(e){return sendError(ws,e.message);}return;
@@ -206,7 +221,7 @@ async function handle(ws,msg){
 wss.on('connection',ws=>{
   ws.isAlive=true;ws.on('pong',()=>ws.isAlive=true);
   ws.on('message',raw=>{let msg;try{msg=JSON.parse(raw.toString());}catch{return sendError(ws,'Invalid message.');}handle(ws,msg).catch(e=>{console.error(e);sendError(ws,'Server error. Please try again.');});});
-  ws.on('close',()=>{const r=roomFor(ws);if(r){const p=playerFor(r,ws);if(p){p.ws=null;if(r.hostId===p.userId){const replacement=r.players.find(x=>x.ws);if(replacement)r.hostId=replacement.userId;}if(r.phase==='play'&&r.currentPlayerId===p.userId){const h=p.hands[r.handIndex];if(h)h.done=true;r.handIndex++;nextTurn(r);}broadcast(r);}}});
+  ws.on('close',()=>{const r=roomFor(ws);if(r){const p=playerFor(r,ws);if(p){p.ws=null;if(r.hostId===p.userId){const replacement=r.players.find(x=>x.ws);if(replacement)r.hostId=replacement.userId;}if(r.phase==='play'&&r.currentPlayerId===p.userId){const h=p.hands[r.handIndex];if(h)h.done=true;r.handIndex++;nextTurn(r);}if(!busyRound(r))prune(r);broadcast(r);}}});
 });
 setInterval(()=>{for(const ws of wss.clients){if(!ws.isAlive){ws.terminate();continue;}ws.isAlive=false;ws.ping();}},25000).unref();
 initDb().then(()=>server.listen(PORT,()=>console.log(`blackJ online listening on ${PORT}`))).catch(e=>{console.error('Database initialization failed:',e);process.exit(1);});
