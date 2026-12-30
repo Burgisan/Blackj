@@ -65,15 +65,15 @@ renderOnlineRoom = function () {
   const seats = r.players.map((p, i) => {
     const x = n === 1 ? 50 : 10 + 80 * i / (n - 1), y = 62 - Math.pow((x - 50) / 40, 2) * 20;
     const hands = p.hands.map((h, k) => `<div class="online-hand">${h.cards.map(onlineCard).join('')}</div><div>${h.total}${p.hands.length > 1 && p.userId === r.currentUserId && k === r.currentHand ? ', playing' : ''}${h.result ? ` ${esc(h.result.label)} ${h.result.net >= 0 ? '+' : ''}${h.result.net.toFixed(2)}` : ''}</div>`).join('');
-    return `<div class="ot-seat ${p.userId === r.currentUserId ? 'turn' : ''} ${p === me ? 'me' : ''}" style="left:${x}%;top:${y - 18}%">${hands}<strong>${esc(p.name)}</strong><br>${p.bankroll.toFixed(2)}<br>${p.bet ? 'Bet ' + p.bet : 'No bet'}${p.online ? '' : ', disconnected'}</div>`;
+    return `<div class="ot-seat ${p.userId === r.currentUserId ? 'turn' : ''} ${p === me ? 'me' : ''}" style="left:${x}%;top:${y - 18}%">${hands}<strong>${esc(p.name)}</strong><br>${p.bankroll.toFixed(2)}<br>${p.bet ? 'Bet ' + p.bet : p.sitting ? 'Sitting out' : 'No bet'}${p.nextBet != null ? ', next ' + p.nextBet : ''}${r.phase === 'play' && p.last ? '<br>Last: ' + esc(p.last) : ''}${p.online ? '' : ', disconnected'}</div>`;
   }).join('');
   let bar = '';
-  if (me && open) bar = `<input id="otBet" type="number" min="1" max="${me.bankroll}" value="${Math.min(bet, me.bankroll)}" aria-label="Your bet" style="width:90px"><button id="otSet" class="go">Place bet</button>${me.bankroll < 1 ? '<button data-send="topup">Top up +1000</button>' : ''}${me.bet ? '<button id="otSit">Sit out</button>' : ''}`;
+  if (me) bar = `<input id="otBet" type="number" min="1" max="${me.bankroll}" value="${Math.min(bet, me.bankroll)}" aria-label="Your bet" style="width:90px"><button id="otSet" class="go">Place bet</button>${me.bankroll < 1 ? '<button data-send="topup">Top up +1000</button>' : ''}${!me.sitting ? '<button id="otSit">Sit out</button>' : ''}`;
   if (mine) {
     const h = me.hands[r.currentHand], two = h && h.cards.length === 2;
     const val = c => c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
     const can = {hit: true, stand: true, double: two && me.bankroll >= h.bet, split: two && me.hands.length < 4 && me.bankroll >= h.bet && val(h.cards[0]) === val(h.cards[1]), surrender: two && me.hands.length === 1};
-    bar = Object.keys(can).filter(a => can[a]).map(a => `<button data-act="${a}" class="go">${a[0].toUpperCase() + a.slice(1)}</button>`).join('');
+    bar += Object.keys(can).filter(a => can[a]).map(a => `<button data-act="${a}" class="go">${a[0].toUpperCase() + a.slice(1)}</button>`).join('');
   }
   view.innerHTML = `<div class="ot-top"><strong>${r.isPublic ? 'Public table' : 'Private room'} <span class="online-room-code">${esc(r.code)}</span></strong><span id="otClock"></span><button data-send="leave">Leave table</button></div>
   <div class="ot-felt"><div class="ot-dealer"><strong>Dealer ${r.dealer.length ? r.dealerTotal : ''}</strong><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div><div>${esc(r.note)}</div></div>${seats}</div>
@@ -88,7 +88,7 @@ renderOnlineRoom = function () {
   const end = Date.now() + (r.turnMs || r.dealMs);
   const tick = () => {
     const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-    $('otClock').textContent = r.turnMs ? `${mine ? 'Your turn' : 'Turn'}: ${s}s` : r.dealMs ? `Dealing in ${s}s` : open ? (r.players.some(p => p.bet) ? 'Waiting for a second bet' : 'Place your bets') : '';
+    $('otClock').textContent = r.turnMs ? `${mine ? 'Your turn' : 'Turn'}: ${s}s` : r.dealMs ? (me && !me.bet && !me.sitting ? `Place your bet: ${s}s` : `Dealing in ${s}s`) : open ? (r.players.some(p => p.bet) ? 'Waiting for a second bet' : 'Place your bets') : '';
   };
   tick(); clock = setInterval(tick, 500);
 };
