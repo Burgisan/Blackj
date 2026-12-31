@@ -14,7 +14,38 @@ if (!DATABASE_URL || !SESSION_SECRET) {
   process.exit(1);
 }
 const pool = new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5 });
+const AD_KEY = process.env.APPLIXIR_API_KEY, AD_SECRET = process.env.APPLIXIR_SECRET;
+const ADS_ON = !!(AD_KEY && AD_SECRET), AD_CHIPS = 100, AD_DAILY = 20;
 const app = express();
+app.get('/ads.txt', (_req, res) => res.sendFile(__dirname + '/ads.txt', e => { if (e && !res.headersSent) res.sendStatus(404); }));
+async function adsFor(userId){
+  if(!ADS_ON)return null;
+  const q=await pool.query('SELECT COUNT(*) AS n FROM bj_ad_rewards WHERE user_id=$1 AND created_at>$2',[userId,new Date(Date.now()-86400000)]);
+  return {key:AD_KEY,chips:AD_CHIPS,left:Math.max(0,AD_DAILY-Number(q.rows[0].n))};
+}
+// AppLixir calls this after a completed ad. It is the only way to earn ad chips.
+app.get('/ad-reward', async (req,res)=>{
+  try{
+    if(!ADS_ON)return res.sendStatus(404);
+    const str=k=>typeof req.query[k]==='string'?req.query[k]:'';
+    const userId=str('userId'),tid=str('tid'),got=str('signature').toLowerCase();
+    const want=crypto.createHash('md5').update(str('gameApiKey')+str('gameId')+userId+tid+AD_SECRET).digest('hex');
+    if(str('gameApiKey')!==AD_KEY||!/^\d+$/.test(userId)||!tid||!/^[0-9a-f]{32}$/.test(got)||!crypto.timingSafeEqual(Buffer.from(got),Buffer.from(want)))return res.sendStatus(403);
+    if(!(await adsFor(userId)).left)return res.send('daily limit');
+    const db=await pool.connect();
+    try{
+      await db.query('BEGIN');
+      const ins=await db.query('INSERT INTO bj_ad_rewards(tid,user_id) VALUES($1,$2) ON CONFLICT (tid) DO NOTHING RETURNING tid',[tid,userId]);
+      if(!ins.rows.length){await db.query('ROLLBACK');return res.send('duplicate');}
+      await db.query('UPDATE bj_users SET bankroll=bankroll+$1 WHERE id=$2',[AD_CHIPS,userId]);
+      await db.query('COMMIT');
+    }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+    res.send('ok');
+    for(const r of rooms.values()){const p=r.players.find(x=>x.userId===userId);if(p){p.bankroll=money(p.bankroll+AD_CHIPS);broadcast(r);}}
+    const ads=await adsFor(userId);
+    for(const ws of wss.clients)if(ws.user?.id===userId){ws.user.bankroll=money(ws.user.bankroll+AD_CHIPS);send(ws,'profile',{profile:ws.user});send(ws,'adReward',{ads});}
+  }catch(e){console.error(e);if(!res.headersSent)res.sendStatus(500);}
+});
 app.use(express.json({ limit: '16kb' }));
 app.get('/', (_req, res) => res.sendFile(__dirname + '/index.html'));
 app.get('/online-table.js', (_req, res) => res.sendFile(__dirname + '/online-table.js'));
@@ -45,6 +76,10 @@ async function initDb(){
   await pool.query(`CREATE TABLE IF NOT EXISTS bj_sessions (
     token_hash TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES bj_users(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS bj_ad_rewards (
+    tid TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES bj_users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS bj_users_leaderboard ON bj_users (bankroll DESC)');
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS bj_users_username_ci ON bj_users (lower(username))');
@@ -83,7 +118,7 @@ function schedule(r){
   if(!ready){clearTimeout(r.dealTimer);r.dealAt=0;}
   else{
     // Deal at once when everyone has bet or sat out; otherwise give the others BET_MS.
-    const wait=r.players.some(p=>p.ws&&!p.bet&&!p.sitting)?BET_MS:DEAL_MS;
+    const wait=r.players.some(p=>p.ws&&!p.bet&&!p.sitting&&p.bankroll>=1)?BET_MS:DEAL_MS;
     if(!r.dealAt||r.dealWait!==wait){clearTimeout(r.dealTimer);r.dealWait=wait;r.dealAt=Date.now()+wait;r.dealTimer=setTimeout(()=>{r.dealAt=0;try{startRound(r);}catch(e){r.note=e.message;broadcast(r);}},wait);}
   }
 }
@@ -127,7 +162,7 @@ async function settle(r){
       if(delta>0)wins++;else if(delta<0)losses++;else pushes++;
     }
     p.stats={wins,losses,pushes,net};
-    await pool.query(`UPDATE bj_users SET bankroll=$1,wins=wins+$2,losses=losses+$3,pushes=pushes+$4,net=net+$5 WHERE id=$6`,[p.bankroll,wins,losses,pushes,net,p.userId]);
+    await pool.query(`UPDATE bj_users SET bankroll=bankroll+$1,wins=wins+$2,losses=losses+$3,pushes=pushes+$4,net=net+$5 WHERE id=$6`,[net,wins,losses,pushes,net,p.userId]);
     const refreshed=await pool.query('SELECT id,username,bankroll,wins,losses,pushes,net FROM bj_users WHERE id=$1',[p.userId]);
     if(refreshed.rows[0]){p.bankroll=money(refreshed.rows[0].bankroll);if(p.ws){p.ws.user=profile(refreshed.rows[0]);send(p.ws,'profile',{profile:profile(refreshed.rows[0])});}}
   }
@@ -189,10 +224,10 @@ async function handle(ws,msg){
       const q=await pool.query('SELECT id,username,password_hash,bankroll,wins,losses,pushes,net FROM bj_users WHERE lower(username)=lower($1)',[username]);
       if(!q.rows[0]||!(await bcrypt.compare(password,q.rows[0].password_hash)))return sendError(ws,'Incorrect username or password.');user=q.rows[0];
     }
-    const token=await issueSession(user.id);ws.user=profile(user);send(ws,'authenticated',{token,profile:profile(user)});return;
+    const token=await issueSession(user.id);ws.user=profile(user);send(ws,'authenticated',{token,profile:profile(user),ads:await adsFor(user.id)});return;
   }
   if(msg.type==='auth'){
-    const user=await getUser(msg.token);if(!user)return sendError(ws,'Session expired. Please log in again.');ws.user=profile(user);send(ws,'authenticated',{profile:profile(user)});return;
+    const user=await getUser(msg.token);if(!user)return sendError(ws,'Session expired. Please log in again.');ws.user=profile(user);send(ws,'authenticated',{profile:profile(user),ads:await adsFor(user.id)});return;
   }
   if(msg.type==='leaderboard'){
     const q=await pool.query('SELECT username,bankroll,wins,losses,pushes,net FROM bj_users ORDER BY bankroll DESC,net DESC LIMIT 20');send(ws,'leaderboard',{rows:q.rows.map(x=>({username:x.username,bankroll:money(x.bankroll),wins:Number(x.wins),losses:Number(x.losses),pushes:Number(x.pushes),net:money(x.net)}))});return;
@@ -215,7 +250,7 @@ async function handle(ws,msg){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws),v=Number(msg.amount);if(!Number.isFinite(v)||(v!==0&&v<1)||v>p.bankroll||v>1000000)return sendError(ws,'Bet must be between 1 and your available bankroll.');p.sitting=v===0;if(busyRound(r))p.nextBet=money(v);else{p.bet=money(v);r.phase='lobby';}broadcast(r);return;
   }
   if(msg.type==='topup'){
-    const r=getRoom(ws);if(!r)return;if(r.phase==='play'||r.phase==='dealer')return sendError(ws,'Top-ups are only available between rounds.');const p=playerFor(r,ws);p.bankroll=money(p.bankroll+1000);await pool.query('UPDATE bj_users SET bankroll=$1 WHERE id=$2',[p.bankroll,p.userId]);ws.user.bankroll=p.bankroll;send(ws,'profile',{profile:ws.user});broadcast(r);return;
+    const r=getRoom(ws);if(!r)return;if(r.phase==='play'||r.phase==='dealer')return sendError(ws,'Top-ups are only available between rounds.');const p=playerFor(r,ws);if(ADS_ON)return sendError(ws,'Leave the table and watch an ad in the lobby to get chips.');if(p.bankroll>=1)return sendError(ws,'Top-up is only for players who are out of chips.');p.bankroll=money(p.bankroll+1000);await pool.query('UPDATE bj_users SET bankroll=$1 WHERE id=$2',[p.bankroll,p.userId]);ws.user.bankroll=p.bankroll;send(ws,'profile',{profile:ws.user});broadcast(r);return;
   }
   if(msg.type==='action'){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws);try{playerAction(r,p,String(msg.action||''));}catch(e){return sendError(ws,e.message);}return;
