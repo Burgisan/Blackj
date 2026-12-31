@@ -237,7 +237,7 @@ async function handle(ws,msg){
   if(msg.type==='adViewed'){
     // AdSense only reports completion to the browser: require a started ad, a minimum duration and a daily cap.
     const started=ws.adStarted;ws.adStarted=0;
-    if(!started||Date.now()-started<5000||!(await adsFor(ws.user.id)).left)return sendError(ws,'No ad reward available.');
+    if(!started||Date.now()-started<4500||!(await adsFor(ws.user.id)).left)return sendError(ws,'No ad reward available.');
     await pool.query('INSERT INTO bj_ad_rewards(tid,user_id) VALUES($1,$2)',[crypto.randomUUID(),ws.user.id]);
     await pool.query('UPDATE bj_users SET bankroll=bankroll+$1 WHERE id=$2',[AD_CHIPS,ws.user.id]);
     ws.user.bankroll=money(ws.user.bankroll+AD_CHIPS);send(ws,'profile',{profile:ws.user});send(ws,'adReward',{ads:await adsFor(ws.user.id)});return;

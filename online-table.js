@@ -23,11 +23,17 @@ const view = document.createElement('div');
 view.id = 'otable'; view.hidden = true;
 $('onlinePanel').append(view);
 const lobby = document.createElement('div');
-lobby.className = 'online-card'; lobby.style.marginTop = '12px';
-lobby.innerHTML = '<h3>Public tables</h3><button id="otPublic" class="go">Open a public table</button><div id="otList">No public tables yet. Open one.</div>';
-$('onlineGame').insertBefore(lobby, $('onlineGame').children[1]);
+lobby.innerHTML = '<div id="otList">No public tables yet.</div><button id="otPublic">Open a public table</button>';
+lobby.style.display = 'grid'; lobby.style.gap = '10px';
+$('otTables').append(lobby);
+$('otPlay').onclick = () => ($('otList').querySelector('[data-join]:not([disabled])') || $('otPublic')).click();
+document.querySelectorAll('#onlinePanel [data-tab]').forEach(b => b.onclick = () => {
+  const box = b.closest('#onlineAuth, #onlineGame');
+  box.querySelectorAll('[data-tab]').forEach(t => t.setAttribute('aria-selected', t === b));
+  box.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+  if (b.dataset.tab === 'ranks') onlineSend('leaderboard');
+});
 $('otPublic').onclick = () => onlineSend('create', {public: true});
-$('onlineCreate').textContent = 'Create private room';
 $('onlineTable').closest('.online-card').hidden = true;
 
 let bet = 25, clock = null;
@@ -62,8 +68,25 @@ function loadAds() {
   prepareAd();
 }
 fetch('/ad-config').then(r => r.json()).then(c => { adConfigData = c; loadAds(); }).catch(() => {});
+// Stand-in until AdSense is connected (ADSENSE_CLIENT): a 5 second wait, then the reward.
+function placeholderAd(reward, started) {
+  if ($('otDecoy')) return;
+  started?.();
+  const box = document.createElement('div');
+  box.id = 'otDecoy';
+  box.style.cssText = 'position:fixed;inset:0;z-index:300;display:grid;place-content:center;background:#000e;color:#fff;text-align:center;padding:20px';
+  document.body.append(box);
+  const end = Date.now() + 5000;
+  const tick = () => {
+    const s = Math.ceil((end - Date.now()) / 1000);
+    if (s > 0) { box.innerHTML = `<h2>Ad placeholder</h2><p>A real ad will play here.</p><p>+100 chips in ${s}s</p>`; return setTimeout(tick, 200); }
+    box.remove(); reward();
+  };
+  tick();
+}
 window.watchAd = (reward, started) => {
-  if (!adConfigData.client) return note('Ads are not set up yet, so no chips can be earned right now.');
+  if (adConfigData.client === null) return placeholderAd(reward, started);
+  if (!adConfigData.client) return note('Still loading. Try again in a moment.');
   if (!agreed()) {
     note('Ads are provided by Google, which receives your IP address and device data and may set cookies. <a href="/datenschutz" target="_blank">Privacy policy</a><br><button id="otAgree" class="go">Agree</button> <button id="otNo">No</button>', 0);
     $('otAgree').onclick = () => { try { localStorage.setItem(CONSENT, '1'); } catch {} loadAds(); note('Ads enabled. Press the button again to watch.'); };
@@ -76,12 +99,13 @@ window.watchAd = (reward, started) => {
 };
 function showAdButton() {
   const left = ads?.left;
-  adRow.innerHTML = `<button id="otAd" class="go" ${left === 0 ? 'disabled' : ''}>${left === 0 ? 'Daily ad limit reached' : 'Watch ad: +100 chips'}</button>${agreed() ? '<button id="otWithdraw">Withdraw ad consent</button>' : ''}`;
-  $('otAd').onclick = () => { if (!onlineRoom) watchAd(() => onlineSend('adViewed'), () => onlineSend('adStart')); };
-  if ($('otWithdraw')) $('otWithdraw').onclick = () => { try { localStorage.removeItem(CONSENT); } catch {} location.reload(); };
+  adRow.innerHTML = `<button id="otChips" ${left === 0 ? 'disabled' : ''}>${left === 0 ? 'Daily ad limit reached' : 'Watch ad: +100 chips'}</button>`;
+  $('otChips').onclick = () => { if (!onlineRoom) watchAd(() => onlineSend('adViewed'), () => onlineSend('adStart')); };
+  $('otWithdraw').hidden = !agreed();
+  $('otWithdraw').onclick = () => { try { localStorage.removeItem(CONSENT); } catch {} location.reload(); };
 }
 const adRow = document.createElement('div'); adRow.className = 'online-row';
-$('onlineProfile').after(adRow);
+$('otWallet').append(adRow);
 showAdButton();
 
 const legal = '<a href="/impressum" target="_blank">Impressum</a> · <a href="/datenschutz" target="_blank">Privacy</a> · <a href="/terms" target="_blank">Terms</a>';

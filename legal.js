@@ -17,6 +17,8 @@ const pages = {
 <h2>Your rights</h2><p>You have the rights of access, rectification, erasure, restriction, data portability and objection (Art. 15–21 GDPR). You can delete your account in the lobby. You may complain to a supervisory authority, for example ${o.authority}.</p>`],
   terms: ['Terms of use', `<p>This is a free game for adults aged 18 or over.</p><p>Chips are virtual. They have no monetary value and cannot be bought, sold, transferred or paid out. There is nothing to win.</p><p>Watching an ad is voluntary. Cheating or automated use may lead to account deletion. The game may change or be unavailable at any time.</p><p>Provider: see the <a href="/impressum">Impressum</a>.</p>`]
 };
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#14382d"/><path fill="#e9b949" d="M32 9C25 20 12 27 12 38a10 10 0 0 0 17 7c-1 5-3 8-6 10h18c-3-2-5-5-6-10a10 10 0 0 0 17-7C52 27 39 20 32 9z"/></svg>`;
 module.exports = app => {
-  for (const [path, [title, body]] of Object.entries(pages)) app.get('/' + path, (_req, res) => res.send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:40em;margin:auto;padding:20px"><p><a href="/">← Game</a></p><h1>${title}</h1>${body}`));
+  app.get('/favicon.svg', (_req, res) => res.type('image/svg+xml').send(icon));
+  for (const [path, [title, body]] of Object.entries(pages)) app.get('/' + path, (_req, res) => res.send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="/favicon.svg"><body style="font:16px/1.5 system-ui,sans-serif;max-width:40em;margin:auto;padding:20px"><p><a href="/">← Game</a></p><h1>${title}</h1>${body}`));
 };
