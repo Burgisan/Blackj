@@ -14,7 +14,16 @@ if (!DATABASE_URL || !SESSION_SECRET) {
   process.exit(1);
 }
 const pool = new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5 });
+const AD_CLIENT = process.env.ADSENSE_CLIENT || null, AD_TEST = process.env.ADSENSE_TEST === 'on';
+const AD_CHIPS = 100, AD_DAILY = 20;
 const app = express();
+require('./legal')(app);
+app.get('/ad-config', (_req, res) => res.json({client: AD_CLIENT, test: AD_TEST}));
+app.get('/ads.txt', (_req, res) => AD_CLIENT ? res.type('text').send(`google.com, ${AD_CLIENT.replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n`) : res.sendStatus(404));
+async function adsFor(userId){
+  const q=await pool.query('SELECT COUNT(*) AS n FROM bj_ad_rewards WHERE user_id=$1 AND created_at>$2',[userId,new Date(Date.now()-86400000)]);
+  return {chips:AD_CHIPS,left:Math.max(0,AD_DAILY-Number(q.rows[0].n))};
+}
 app.use(express.json({ limit: '16kb' }));
 app.get('/', (_req, res) => res.sendFile(__dirname + '/index.html'));
 app.get('/online-table.js', (_req, res) => res.sendFile(__dirname + '/online-table.js'));
@@ -46,6 +55,11 @@ async function initDb(){
     token_hash TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES bj_users(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS bj_ad_rewards (
+    tid TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES bj_users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query('DELETE FROM bj_sessions WHERE expires_at<NOW()');
   await pool.query('CREATE INDEX IF NOT EXISTS bj_users_leaderboard ON bj_users (bankroll DESC)');
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS bj_users_username_ci ON bj_users (lower(username))');
 }
@@ -66,7 +80,7 @@ function roomFor(ws){return ws.roomCode?rooms.get(ws.roomCode):null;}
 function playerFor(room,ws){return room?.players.find(p=>p.userId===String(ws.user.id));}
 function publicRoom(room,viewerId){
   return {code:room.code,isPublic:room.isPublic,turnMs:room.turnEnds?Math.max(0,room.turnEnds-Date.now()):0,dealMs:room.dealAt?Math.max(0,room.dealAt-Date.now()):0,hostId:room.hostId,phase:room.phase,players:room.players.map(p=>({userId:p.userId,name:p.name,bankroll:p.bankroll,bet:p.bet,nextBet:p.nextBet??null,last:p.last||null,sitting:!!p.sitting,online:!!p.ws,ready:p.bet>0,
-    hands:p.hands.map(h=>({cards:h.cards,total:handTotal(h.cards).total,soft:handTotal(h.cards).soft,done:!!h.done,busted:handTotal(h.cards).total>21,result:h.result||null}))})),
+    hands:p.hands.map(h=>({bet:h.bet,cards:h.cards,total:handTotal(h.cards).total,soft:handTotal(h.cards).soft,done:!!h.done,busted:handTotal(h.cards).total>21,result:h.result||null}))})),
     dealer:room.dealer.map((c,i)=>room.holeHidden&&i===1?{hidden:true}:c),dealerTotal:room.holeHidden&&room.dealer.length>1?cardValue(room.dealer[0]):handTotal(room.dealer).total,
     currentUserId:room.currentPlayerId,currentHand:room.handIndex,host:room.hostId===viewerId,note:room.note||''};
 }
@@ -76,14 +90,14 @@ function tableList(){return [...rooms.values()].filter(r=>r.isPublic).map(r=>({c
 function pushTables(){const tables=tableList();for(const ws of wss.clients)if(ws.user&&!ws.roomCode)send(ws,'tables',{tables});}
 // Turn timer (all tables) and automatic deal (public tables).
 function schedule(r){
-  const turn=r.phase==='play'&&r.currentPlayerId?`${r.currentPlayerId}:${r.handIndex}:${current(r)?.hands[r.handIndex]?.cards.length}`:'';
+  const turn=r.phase==='play'&&r.currentPlayerId?`${r.currentPlayerId}:${r.handIndex}:${current(r)?.hands[r.handIndex]?.cards.length}:${current(r)?.hands.length}`:'';
   if(turn!==r.turnKey){clearTimeout(r.turnTimer);r.turnKey=turn;r.turnEnds=0;
     if(turn){r.turnEnds=Date.now()+TURN_MS;r.turnTimer=setTimeout(()=>{const p=current(r);if(p&&r.phase==='play'){try{playerAction(r,p,'stand');}catch(e){console.error(e);}}},TURN_MS);}}
   const ready=!busyRound(r)&&r.players.filter(p=>p.ws&&p.bet>0&&p.bet<=p.bankroll).length>=2;
   if(!ready){clearTimeout(r.dealTimer);r.dealAt=0;}
   else{
     // Deal at once when everyone has bet or sat out; otherwise give the others BET_MS.
-    const wait=r.players.some(p=>p.ws&&!p.bet&&!p.sitting)?BET_MS:DEAL_MS;
+    const wait=r.players.some(p=>p.ws&&!p.bet&&!p.sitting&&p.bankroll>=1)?BET_MS:DEAL_MS;
     if(!r.dealAt||r.dealWait!==wait){clearTimeout(r.dealTimer);r.dealWait=wait;r.dealAt=Date.now()+wait;r.dealTimer=setTimeout(()=>{r.dealAt=0;try{startRound(r);}catch(e){r.note=e.message;broadcast(r);}},wait);}
   }
 }
@@ -127,7 +141,7 @@ async function settle(r){
       if(delta>0)wins++;else if(delta<0)losses++;else pushes++;
     }
     p.stats={wins,losses,pushes,net};
-    await pool.query(`UPDATE bj_users SET bankroll=$1,wins=wins+$2,losses=losses+$3,pushes=pushes+$4,net=net+$5 WHERE id=$6`,[p.bankroll,wins,losses,pushes,net,p.userId]);
+    await pool.query(`UPDATE bj_users SET bankroll=bankroll+$1,wins=wins+$2,losses=losses+$3,pushes=pushes+$4,net=net+$5 WHERE id=$6`,[net,wins,losses,pushes,net,p.userId]);
     const refreshed=await pool.query('SELECT id,username,bankroll,wins,losses,pushes,net FROM bj_users WHERE id=$1',[p.userId]);
     if(refreshed.rows[0]){p.bankroll=money(refreshed.rows[0].bankroll);if(p.ws){p.ws.user=profile(refreshed.rows[0]);send(p.ws,'profile',{profile:profile(refreshed.rows[0])});}}
   }
@@ -181,6 +195,7 @@ async function handle(ws,msg){
   if(msg.type==='register'||msg.type==='login'){
     const username=String(msg.username||'').trim();const password=String(msg.password||'');
     if(!/^[A-Za-z0-9_]{3,18}$/.test(username)||password.length<8||password.length>128)return sendError(ws,'Use a 3–18 character username (letters, numbers, underscore) and a password of at least 8 characters.');
+    if(msg.type==='register'&&msg.adult!==true)return sendError(ws,'You must be 18 or older to register.');
     let user;
     if(msg.type==='register'){
       try{const ph=await bcrypt.hash(password,12);const q=await pool.query('INSERT INTO bj_users(username,password_hash) VALUES($1,$2) RETURNING id,username,bankroll,wins,losses,pushes,net',[username,ph]);user=q.rows[0];}
@@ -189,10 +204,10 @@ async function handle(ws,msg){
       const q=await pool.query('SELECT id,username,password_hash,bankroll,wins,losses,pushes,net FROM bj_users WHERE lower(username)=lower($1)',[username]);
       if(!q.rows[0]||!(await bcrypt.compare(password,q.rows[0].password_hash)))return sendError(ws,'Incorrect username or password.');user=q.rows[0];
     }
-    const token=await issueSession(user.id);ws.user=profile(user);send(ws,'authenticated',{token,profile:profile(user)});return;
+    const token=await issueSession(user.id);ws.user=profile(user);send(ws,'authenticated',{token,profile:profile(user),ads:await adsFor(user.id)});return;
   }
   if(msg.type==='auth'){
-    const user=await getUser(msg.token);if(!user)return sendError(ws,'Session expired. Please log in again.');ws.user=profile(user);send(ws,'authenticated',{profile:profile(user)});return;
+    const user=await getUser(msg.token);if(!user)return sendError(ws,'Session expired. Please log in again.');ws.user=profile(user);send(ws,'authenticated',{profile:profile(user),ads:await adsFor(user.id)});return;
   }
   if(msg.type==='leaderboard'){
     const q=await pool.query('SELECT username,bankroll,wins,losses,pushes,net FROM bj_users ORDER BY bankroll DESC,net DESC LIMIT 20');send(ws,'leaderboard',{rows:q.rows.map(x=>({username:x.username,bankroll:money(x.bankroll),wins:Number(x.wins),losses:Number(x.losses),pushes:Number(x.pushes),net:money(x.net)}))});return;
@@ -214,8 +229,18 @@ async function handle(ws,msg){
   if(msg.type==='bet'){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws),v=Number(msg.amount);if(!Number.isFinite(v)||(v!==0&&v<1)||v>p.bankroll||v>1000000)return sendError(ws,'Bet must be between 1 and your available bankroll.');p.sitting=v===0;if(busyRound(r))p.nextBet=money(v);else{p.bet=money(v);r.phase='lobby';}broadcast(r);return;
   }
-  if(msg.type==='topup'){
-    const r=getRoom(ws);if(!r)return;if(r.phase==='play'||r.phase==='dealer')return sendError(ws,'Top-ups are only available between rounds.');const p=playerFor(r,ws);p.bankroll=money(p.bankroll+1000);await pool.query('UPDATE bj_users SET bankroll=$1 WHERE id=$2',[p.bankroll,p.userId]);ws.user.bankroll=p.bankroll;send(ws,'profile',{profile:ws.user});broadcast(r);return;
+  if(msg.type==='delete'){
+    if(seatedElsewhere(ws.user.id,null))return sendError(ws,'Leave your table first.');
+    await pool.query('DELETE FROM bj_users WHERE id=$1',[ws.user.id]);ws.user=null;send(ws,'deleted');return;
+  }
+  if(msg.type==='adStart'){ws.adStarted=seatedElsewhere(ws.user.id,null)?0:Date.now();return;}
+  if(msg.type==='adViewed'){
+    // AdSense only reports completion to the browser: require a started ad, a minimum duration and a daily cap.
+    const started=ws.adStarted;ws.adStarted=0;
+    if(!started||Date.now()-started<5000||!(await adsFor(ws.user.id)).left)return sendError(ws,'No ad reward available.');
+    await pool.query('INSERT INTO bj_ad_rewards(tid,user_id) VALUES($1,$2)',[crypto.randomUUID(),ws.user.id]);
+    await pool.query('UPDATE bj_users SET bankroll=bankroll+$1 WHERE id=$2',[AD_CHIPS,ws.user.id]);
+    ws.user.bankroll=money(ws.user.bankroll+AD_CHIPS);send(ws,'profile',{profile:ws.user});send(ws,'adReward',{ads:await adsFor(ws.user.id)});return;
   }
   if(msg.type==='action'){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws);try{playerAction(r,p,String(msg.action||''));}catch(e){return sendError(ws,e.message);}return;

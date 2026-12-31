@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>blackJ</title>
 <meta name="description" content="Configurable blackjack table with up to six seats, AI opponents, and a real shuffled shoe.">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
 :root{--felt:#14445a;--deep:#0c2c3c;--ink:#f1f6f4;--brass:#d9b25f;--card:#fdfcf8;--red:#b3202e;--black:#17202a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -188,7 +188,7 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 <button id="view" aria-pressed="false">Whole table</button>
 <button id="tableMode" aria-pressed="false">Table mode</button>
 <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Show move log</button>
-<button id="onlineOpen" class="go" type="button">Online multiplayer</button>
+<button id="onlineOpen" class="go" type="button">Online multiplayer</button> <small><a href="/impressum" target="_blank" style="color:inherit">Impressum</a> · <a href="/datenschutz" target="_blank" style="color:inherit">Privacy</a></small>
 <label id="keepPlayingLabel" class="keep-playing" hidden><input id="keepPlaying" type="checkbox" onchange="toggleKeepPlaying(this.checked)">Keep playing</label><label id="keepSpeedWrap" class="keep-speed" hidden>Speed <select id="keepSpeed" aria-label="AI auto-play speed" onchange="setKeepPlayingSpeed(this.value)"><option value="1">1×</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
 </div>
 <div id="stage"><div id="centerDealControls" class="center-deal-controls" hidden><button id="centerDeal" class="center-deal" type="button" onclick="deal()" aria-label="Deal (W)" title="Deal (W)">DEAL · W</button></div><div id="world"><div class="felt"></div><section id="dealer"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section></div></div>
@@ -232,6 +232,7 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
  </div>
 </section>
 
+<style>#handBar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:#07141c;padding:8px max(8px,calc((100% - 600px)/2))}#handBar button{height:48px;min-width:0;padding:0 2px;font-size:clamp(10px,3vw,15px)}body{padding-bottom:72px!important}body.table-mode main{height:calc(100dvh - 72px);height:calc(100svh - 72px);overflow-y:auto}</style><div id="handBar"></div>
 <script>
 const $=id=>document.getElementById(id);
 let shoe=[],discard=[],roundDrawnIds=new Set(),shuffleReady=true,phase='bet',dealer=[],hole=true,pi=0,hi=0,note='Place your bets, then deal.',aiTimer=null,seatCount=3;
@@ -361,9 +362,10 @@ function setBet(i,value){
  render();
  if(keepPlaying)scheduleKeepPlayingDeal();
 }
-function topUp(i){
+function topUp(i){watchAd(()=>grantAd(i));}
+function grantAd(i){
  const p=P[i];if(!p||i>=seatCount||phase!=='bet')return;
- p.bank+=1000;
+ p.bank+=100;
  p.sitOutForRound=false;
  p.suggestedBet=aiSuggestion(p);
  p.bet=p.ai?p.suggestedBet:(p.bet>0?Math.min(p.bet,p.bank):Math.min(25,p.bank));
@@ -709,12 +711,13 @@ function render(wait=true){
   else{const w=seatWidth();el.style.width=w+'px';el.style.left='500px';el.style.top='90px';el.style.marginLeft=(-w/2)+'px';el.style.transform=`rotate(${seatAngle(i)}deg) translateY(${seatRadius()}px)`;}
   el.classList.toggle('on',phase!=='bet'&&i===pi);
   el.innerHTML=`<b>${p.n} · ${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</b><br>Bankroll ${money(p.bank)}${p.ins?', insured '+p.ins:''}<br>Bet <span class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</span><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
- let a='';
- if(phase==='bet')a=`<label>Seats <select aria-label="Number of seats" onchange="setSeatCount(this.value)">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===seatCount?'selected':''}>${n}</option>`).join('')}</select></label>`+activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)">${p.ai?`<small>${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':'AI'} wager: ${money(p.bet)}${p.sitOutForRound?' · sitting out':''}</small>`:''}<small>Credit ${money(p.bank)} · min ${Math.min(5,Math.max(0,p.bank))}</small></label>${p.bank<5?btn('Top up '+p.n,`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
+ let a='',turn=null;
+ if(phase==='bet')a=`<label>Seats <select aria-label="Number of seats" onchange="setSeatCount(this.value)">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===seatCount?'selected':''}>${n}</option>`).join('')}</select></label>`+activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)">${p.ai?`<small>${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':'AI'} wager: ${money(p.bet)}${p.sitOutForRound?' · sitting out':''}</small>`:''}<small>Credit ${money(p.bank)} · min ${Math.min(5,Math.max(0,p.bank))}</small></label>${p.bank<5?btn('Watch ad: +100 ('+p.n+')',`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
  else if(dealerRevealing||phase==='reveal')a='<span>Dealer is revealing…</span>';
  else if(phase==='ins')a=`${P[pi].n}: take insurance? ${btn('Insure','insure(true)',P[pi].bank>=P[pi].hands[0].bet/2)} ${btn('No insurance','insure(false)')}`;
- else{const p=P[pi],h=p.hands[hi],two=h.cards.length===2;a=p.ai?`<span>${p.n} is thinking…</span>`:btn('Hit (A)',"act('hit')",!h.aces,'go')+btn('Stand (D)',"act('stand')",true,'go')+btn('Double (X)',"act('double')",two&&p.bank>=h.bet&&!h.aces)+btn('Split (P)',"act('split')",canSplit(p,h))+btn('Surrender (R)',"act('surrender')",two&&!h.split)}
+ else{const p=P[pi],h=p.hands[hi],two=h.cards.length===2;a=p.ai?`<span>${p.n} is thinking…</span>`:'';turn={p,h,two}}
  $('actions').innerHTML=a;
+ {const on=!!turn&&!turn.p.ai,{p,h,two}=on?turn:{p:{bank:0},h:{cards:[]},two:false};$('handBar').innerHTML=on?btn('Hit (A)',"act('hit')",!h.aces,'go')+btn('Stand (D)',"act('stand')",true,'go')+btn('Double (X)',"act('double')",two&&p.bank>=h.bet&&!h.aces)+btn('Split (P)',"act('split')",canSplit(p,h))+btn('Surrender (R)',"act('surrender')",two&&!h.split):['Hit (A)','Stand (D)','Double (X)','Split (P)','Surrender (R)'].map(t=>btn(t,'',false)).join('');}
  const eligible=activePlayers().filter(p=>p.bet>0);
  $('centerDealControls').hidden=!(tableMode&&(phase==='bet'||keepPlaying));
  $('centerDeal').hidden=phase!=='bet';
@@ -798,14 +801,14 @@ function renderOnlineRoom(){
  let html=`<div class="online-muted">${r.phase==='play'?'Round in progress':r.phase==='dealer'?'Dealer turn':r.phase==='settled'?'Round settled':'Waiting for bets'}${r.host?' · You are host':''}</div><div style="margin:8px 0"><strong>Dealer</strong><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div>${r.dealerTotal!==undefined?'Total: '+r.dealerTotal:''}</div>`;
  for(const p of r.players){html+=`<div class="online-player"><div><strong>${escapeOnline(p.name)}</strong> ${p.userId===r.hostId?'👑':''} ${p.online?'':'(disconnected)'}<br>Bankroll ${Number(p.bankroll).toFixed(2)} · Bet ${Number(p.bet).toFixed(2)}${p.hands.map((h,i)=>`<div class="online-hand">${h.cards.map(onlineCard).join('')}<span class="online-muted">Hand ${i+1}: ${h.total}${h.result?' · '+escapeOnline(h.result.label)+' ('+(h.result.net>=0?'+':'')+Number(h.result.net).toFixed(2)+')':''}</span></div>`).join('')}</div><span>${p.ready?'Ready':'Bet needed'}</span></div>`;}
  const me=r.players.find(p=>p.userId===onlineUserId);if(me){
-  if(r.phase==='lobby'||r.phase==='settled')html+=`<div class="online-actions"><input id="onlineBetAmount" type="number" min="1" max="${me.bankroll}" value="${Math.min(25,Math.max(1,me.bankroll))}" aria-label="Your bet"><button id="onlineSetBet" ${me.bankroll<1?'disabled':''}>Set bet</button>${me.bankroll<1?'<button id="onlineTopup">Top up +1000</button>':''}<button id="onlineLeave">Leave table</button></div>`;
+  if(r.phase==='lobby'||r.phase==='settled')html+=`<div class="online-actions"><input id="onlineBetAmount" type="number" min="1" max="${me.bankroll}" value="${Math.min(25,Math.max(1,me.bankroll))}" aria-label="Your bet"><button id="onlineSetBet" ${me.bankroll<1?'disabled':''}>Set bet</button><button id="onlineLeave">Leave table</button></div>`;
   else if(r.phase==='play'&&r.currentUserId===onlineUserId){html+=`<div class="online-status online-success">Your turn · hand ${(r.currentHand||0)+1}</div><div class="online-actions"><button data-online-action="hit" class="go">Hit</button><button data-online-action="stand" class="go">Stand</button><button data-online-action="double">Double</button><button data-online-action="split">Split</button><button data-online-action="surrender">Surrender</button></div>`;}
   else if(r.phase==='play')html+='<div class="online-muted">Waiting for '+escapeOnline(r.players.find(p=>p.userId===r.currentUserId)?.name||'next player')+'…</div>';
  }
  root.innerHTML=html;
  const bet=$('onlineSetBet');if(bet)bet.onclick=()=>onlineSend('bet',{amount:Number($('onlineBetAmount').value)});
  
- const topup=$('onlineTopup');if(topup)topup.onclick=()=>onlineSend('topup');
+ 
  const leave=$('onlineLeave');if(leave)leave.onclick=()=>onlineSend('leave');
  root.querySelectorAll('[data-online-action]').forEach(b=>b.onclick=()=>onlineSend('action',{action:b.dataset.onlineAction}));
 }

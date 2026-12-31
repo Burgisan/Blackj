@@ -2,8 +2,12 @@
 (() => {
 const style = document.createElement('style');
 style.textContent = `
-#otable{position:fixed;inset:0;z-index:5;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:10px;background:#07141c;overflow:auto}
+#otable{position:fixed;inset:0;z-index:5;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:10px;background:#07141c;overflow:hidden}
 #otable[hidden]{display:none}
+.ot-scroll{display:grid;overflow:auto;min-height:0}
+.ot-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;max-width:600px;margin:8px auto 0}
+#otable .ot-actions button{height:48px;min-width:0;padding:0 2px;font-size:clamp(10px,3vw,15px)}
+#otable .ot-actions button:disabled{opacity:.35}
 .ot-top,.ot-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
 .ot-felt{position:relative;min-height:440px;border:10px solid #4a2c17;border-radius:24px 24px 48% 48%/24px 24px 30% 30%;background:radial-gradient(ellipse at 50% 30%,#19734c,#0b4830 75%)}
 .ot-dealer{position:absolute;top:16px;left:0;right:0;text-align:center}
@@ -27,6 +31,69 @@ $('onlineCreate').textContent = 'Create private room';
 $('onlineTable').closest('.online-card').hidden = true;
 
 let bet = 25, clock = null;
+
+let ads = null;
+// Google AdSense H5 rewarded ads. The buttons are always shown; nothing from Google loads before consent.
+const CONSENT = 'blackj_ad_consent';
+let adConfigData = {}, showAd = null, onReward = null;
+const agreed = () => { try { return localStorage.getItem(CONSENT) === '1'; } catch { return false; } };
+const toast = document.createElement('div');
+toast.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;margin:auto;max-width:480px;z-index:200;background:#0d2a3a;border:1px solid #d8b25e;border-radius:8px;padding:12px;text-align:center;color:#fff';
+toast.hidden = true; document.body.append(toast);
+function note(html, ms = 4000) { toast.innerHTML = html; toast.hidden = false; clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toast.hidden = true, ms); }
+function adBreakPush(o) { (window.adsbygoogle = window.adsbygoogle || []).push(o); }
+function prepareAd() {
+  showAd = null;
+  adBreakPush({type: 'reward', name: 'lobby-chips',
+    beforeReward: show => { showAd = show; },
+    adViewed: () => { onReward?.(); },
+    adDismissed: () => note('The ad was closed early, so no chips were added.'),
+    adBreakDone: () => {}});
+}
+function loadAds() {
+  if (!adConfigData.client || !agreed() || $('adsenseSdk')) return;
+  const s = document.createElement('script');
+  s.id = 'adsenseSdk'; s.async = true; s.crossOrigin = 'anonymous';
+  s.dataset.adClient = adConfigData.client;
+  if (adConfigData.test) s.dataset.adbreakTest = 'on';
+  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(adConfigData.client);
+  document.head.append(s);
+  adBreakPush({preloadAdBreaks: 'on'});
+  prepareAd();
+}
+fetch('/ad-config').then(r => r.json()).then(c => { adConfigData = c; loadAds(); }).catch(() => {});
+window.watchAd = (reward, started) => {
+  if (!adConfigData.client) return note('Ads are not set up yet, so no chips can be earned right now.');
+  if (!agreed()) {
+    note('Ads are provided by Google, which receives your IP address and device data and may set cookies. <a href="/datenschutz" target="_blank">Privacy policy</a><br><button id="otAgree" class="go">Agree</button> <button id="otNo">No</button>', 0);
+    $('otAgree').onclick = () => { try { localStorage.setItem(CONSENT, '1'); } catch {} loadAds(); note('Ads enabled. Press the button again to watch.'); };
+    $('otNo').onclick = () => toast.hidden = true;
+    return;
+  }
+  if (!showAd) { if ($('adsenseSdk')) prepareAd(); return note('No ad is available right now. Try again in a moment.'); }
+  onReward = () => { reward(); setTimeout(prepareAd, 0); };
+  started?.(); const show = showAd; showAd = null; show();
+};
+function showAdButton() {
+  const left = ads?.left;
+  adRow.innerHTML = `<button id="otAd" class="go" ${left === 0 ? 'disabled' : ''}>${left === 0 ? 'Daily ad limit reached' : 'Watch ad: +100 chips'}</button>${agreed() ? '<button id="otWithdraw">Withdraw ad consent</button>' : ''}`;
+  $('otAd').onclick = () => { if (!onlineRoom) watchAd(() => onlineSend('adViewed'), () => onlineSend('adStart')); };
+  if ($('otWithdraw')) $('otWithdraw').onclick = () => { try { localStorage.removeItem(CONSENT); } catch {} location.reload(); };
+}
+const adRow = document.createElement('div'); adRow.className = 'online-row';
+$('onlineProfile').after(adRow);
+showAdButton();
+
+const legal = '<a href="/impressum" target="_blank">Impressum</a> · <a href="/datenschutz" target="_blank">Privacy</a> · <a href="/terms" target="_blank">Terms</a>';
+document.querySelector('.online-shell').insertAdjacentHTML('beforeend', `<p class="online-note">${legal}</p>`);
+$('onlineRegister').parentElement.insertAdjacentHTML('beforebegin', '<label class="online-row"><input id="otAdult" type="checkbox" style="flex:none"> I am 18 or older and accept the <a href="/terms" target="_blank">terms</a>.</label>');
+$('onlineRegister').onclick = () => $('otAdult').checked ? onlineSend('register', {...onlineCredentials('Reg'), adult: true}) : onlineStatus('Please confirm that you are 18 or older.', true);
+$('onlineLogout').insertAdjacentHTML('afterend', '<button id="otDelete">Delete account</button>');
+$('otDelete').onclick = e => {
+  if (e.target.dataset.sure) return onlineSend('delete');
+  e.target.dataset.sure = 1; e.target.textContent = 'Click again to delete for good';
+  setTimeout(() => { delete e.target.dataset.sure; e.target.textContent = 'Delete account'; }, 4000);
+};
 const esc = escapeOnline;
 function list(tables) {
   $('otList').innerHTML = tables.length ? tables.map(t => `<div class="online-player"><div><strong>${t.players.map(esc).join(', ')}</strong><br>${t.players.length}/6 seats, ${t.playing ? 'round in progress' : 'taking bets'}</div><button data-join="${esc(t.code)}" ${t.players.length >= 6 ? 'disabled' : ''}>${t.players.length >= 6 ? 'Full' : 'Join'}</button></div>`).join('') : 'No public tables yet. Open one.';
@@ -40,6 +107,9 @@ onlineConnect = function () {
     onlineSocket.addEventListener('message', e => {
       const m = JSON.parse(e.data);
       if (m.type === 'tables') list(m.tables);
+      if (m.type === 'deleted') { localStorage.removeItem('blackj_online_token'); location.reload(); }
+      if (m.type === 'authenticated' || m.type === 'adReward') { ads = m.ads; showAdButton(); }
+      if (m.type === 'adReward') { onlineStatus('+100 chips added.'); note('+100 chips added.'); }
       if (m.type === 'authenticated') onlineSend('tables');
       if (m.type === 'left') onlineSend('tables');
     });
@@ -68,16 +138,21 @@ renderOnlineRoom = function () {
     return `<div class="ot-seat ${p.userId === r.currentUserId ? 'turn' : ''} ${p === me ? 'me' : ''}" style="left:${x}%;top:${y - 18}%">${hands}<strong>${esc(p.name)}</strong><br>${p.bankroll.toFixed(2)}<br>${p.bet ? 'Bet ' + p.bet : p.sitting ? 'Sitting out' : 'No bet'}${p.nextBet != null ? ', next ' + p.nextBet : ''}${r.phase === 'play' && p.last ? '<br>Last: ' + esc(p.last) : ''}${p.online ? '' : ', disconnected'}</div>`;
   }).join('');
   let bar = '';
-  if (me) bar = `<input id="otBet" type="number" min="1" max="${me.bankroll}" value="${Math.min(bet, me.bankroll)}" aria-label="Your bet" style="width:90px"><button id="otSet" class="go">Place bet</button>${me.bankroll < 1 ? '<button data-send="topup">Top up +1000</button>' : ''}${!me.sitting ? '<button id="otSit">Sit out</button>' : ''}`;
-  if (mine) {
-    const h = me.hands[r.currentHand], two = h && h.cards.length === 2;
+  if (me) bar = `<input id="otBet" type="number" min="1" max="${me.bankroll}" value="${Math.min(bet, me.bankroll)}" aria-label="Your bet" style="width:90px"><button id="otSet" class="go">Place bet</button><button id="otSit" ${me.sitting ? 'disabled' : ''}>Sit out</button>`;
+  if (me && me.bankroll < 1 && !(r.phase === 'play' && me.hands.length)) bar = '<button data-send="leave" class="go">Watch ad for chips (leaves table)</button>';
+  // The five action buttons are always drawn in the same slots; unavailable ones are only disabled.
+  let actions = '';
+  if (me) {
+    const h = mine ? me.hands[r.currentHand] : null, two = h && h.cards.length === 2;
     const val = c => c.r === 'A' ? 11 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
-    const can = {hit: true, stand: true, double: two && me.bankroll >= h.bet, split: two && me.hands.length < 4 && me.bankroll >= h.bet && val(h.cards[0]) === val(h.cards[1]), surrender: two && me.hands.length === 1};
-    bar += Object.keys(can).filter(a => can[a]).map(a => `<button data-act="${a}" class="go">${a[0].toUpperCase() + a.slice(1)}</button>`).join('');
+    const can = {hit: !!h, stand: !!h, double: two && me.bankroll >= h.bet, split: two && me.hands.length < 4 && me.bankroll >= h.bet && val(h.cards[0]) === val(h.cards[1]), surrender: two && me.hands.length === 1};
+    actions = `<div class="ot-actions">${Object.keys(can).map(a => `<button data-act="${a}" class="go" ${can[a] ? '' : 'disabled'}>${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div>`;
   }
+  const scrolled = view.querySelector('.ot-scroll')?.scrollTop || 0;
   view.innerHTML = `<div class="ot-top"><strong>${r.isPublic ? 'Public table' : 'Private room'} <span class="online-room-code">${esc(r.code)}</span></strong><span id="otClock"></span><button data-send="leave">Leave table</button></div>
-  <div class="ot-felt"><div class="ot-dealer"><strong>Dealer ${r.dealer.length ? r.dealerTotal : ''}</strong><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div><div>${esc(r.note)}</div></div>${seats}</div>
-  <div><div class="ot-bar">${bar}</div><div id="otError" class="online-error" role="status" style="text-align:center"></div></div>`;
+  <div class="ot-scroll"><div class="ot-felt"><div class="ot-dealer"><strong>Dealer ${r.dealer.length ? r.dealerTotal : ''}</strong><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div><div>${esc(r.note)}</div></div>${seats}</div></div>
+  <div><div class="ot-bar">${bar}</div><div id="otError" class="online-error" role="status" style="text-align:center"></div>${actions}</div>`;
+  view.querySelector('.ot-scroll').scrollTop = scrolled;
   if ($('otBet')) {
     $('otBet').oninput = e => bet = +e.target.value;
     $('otSet').onclick = () => onlineSend('bet', {amount: +$('otBet').value});
