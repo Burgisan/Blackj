@@ -17,6 +17,7 @@ const pool = new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorize
 const AD_KEY = process.env.APPLIXIR_API_KEY, AD_SECRET = process.env.APPLIXIR_SECRET;
 const ADS_ON = !!(AD_KEY && AD_SECRET), AD_CHIPS = 100, AD_DAILY = 20;
 const app = express();
+require('./legal')(app);
 app.get('/ads.txt', (_req, res) => res.sendFile(__dirname + '/ads.txt', e => { if (e && !res.headersSent) res.sendStatus(404); }));
 async function adsFor(userId){
   if(!ADS_ON)return null;
@@ -81,6 +82,7 @@ async function initDb(){
     tid TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES bj_users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query('DELETE FROM bj_sessions WHERE expires_at<NOW()');
   await pool.query('CREATE INDEX IF NOT EXISTS bj_users_leaderboard ON bj_users (bankroll DESC)');
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS bj_users_username_ci ON bj_users (lower(username))');
 }
@@ -216,6 +218,7 @@ async function handle(ws,msg){
   if(msg.type==='register'||msg.type==='login'){
     const username=String(msg.username||'').trim();const password=String(msg.password||'');
     if(!/^[A-Za-z0-9_]{3,18}$/.test(username)||password.length<8||password.length>128)return sendError(ws,'Use a 3–18 character username (letters, numbers, underscore) and a password of at least 8 characters.');
+    if(msg.type==='register'&&msg.adult!==true)return sendError(ws,'You must be 18 or older to register.');
     let user;
     if(msg.type==='register'){
       try{const ph=await bcrypt.hash(password,12);const q=await pool.query('INSERT INTO bj_users(username,password_hash) VALUES($1,$2) RETURNING id,username,bankroll,wins,losses,pushes,net',[username,ph]);user=q.rows[0];}
@@ -249,8 +252,9 @@ async function handle(ws,msg){
   if(msg.type==='bet'){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws),v=Number(msg.amount);if(!Number.isFinite(v)||(v!==0&&v<1)||v>p.bankroll||v>1000000)return sendError(ws,'Bet must be between 1 and your available bankroll.');p.sitting=v===0;if(busyRound(r))p.nextBet=money(v);else{p.bet=money(v);r.phase='lobby';}broadcast(r);return;
   }
-  if(msg.type==='topup'){
-    const r=getRoom(ws);if(!r)return;if(r.phase==='play'||r.phase==='dealer')return sendError(ws,'Top-ups are only available between rounds.');const p=playerFor(r,ws);if(ADS_ON)return sendError(ws,'Leave the table and watch an ad in the lobby to get chips.');if(p.bankroll>=1)return sendError(ws,'Top-up is only for players who are out of chips.');p.bankroll=money(p.bankroll+1000);await pool.query('UPDATE bj_users SET bankroll=$1 WHERE id=$2',[p.bankroll,p.userId]);ws.user.bankroll=p.bankroll;send(ws,'profile',{profile:ws.user});broadcast(r);return;
+  if(msg.type==='delete'){
+    if(seatedElsewhere(ws.user.id,null))return sendError(ws,'Leave your table first.');
+    await pool.query('DELETE FROM bj_users WHERE id=$1',[ws.user.id]);ws.user=null;send(ws,'deleted');return;
   }
   if(msg.type==='action'){
     const r=getRoom(ws);if(!r)return;const p=playerFor(r,ws);try{playerAction(r,p,String(msg.action||''));}catch(e){return sendError(ws,e.message);}return;

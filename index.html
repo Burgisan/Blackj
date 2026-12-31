@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>blackJ</title>
 <meta name="description" content="Configurable blackjack table with up to six seats, AI opponents, and a real shuffled shoe.">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
 :root{--felt:#14445a;--deep:#0c2c3c;--ink:#f1f6f4;--brass:#d9b25f;--card:#fdfcf8;--red:#b3202e;--black:#17202a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -188,7 +188,7 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 <button id="view" aria-pressed="false">Whole table</button>
 <button id="tableMode" aria-pressed="false">Table mode</button>
 <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Show move log</button>
-<button id="onlineOpen" class="go" type="button">Online multiplayer</button>
+<button id="onlineOpen" class="go" type="button">Online multiplayer</button> <small><a href="/impressum" target="_blank" style="color:inherit">Impressum</a> · <a href="/datenschutz" target="_blank" style="color:inherit">Privacy</a></small>
 <label id="keepPlayingLabel" class="keep-playing" hidden><input id="keepPlaying" type="checkbox" onchange="toggleKeepPlaying(this.checked)">Keep playing</label><label id="keepSpeedWrap" class="keep-speed" hidden>Speed <select id="keepSpeed" aria-label="AI auto-play speed" onchange="setKeepPlayingSpeed(this.value)"><option value="1">1×</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
 </div>
 <div id="stage"><div id="centerDealControls" class="center-deal-controls" hidden><button id="centerDeal" class="center-deal" type="button" onclick="deal()" aria-label="Deal (W)" title="Deal (W)">DEAL · W</button></div><div id="world"><div class="felt"></div><section id="dealer"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section></div></div>
@@ -798,14 +798,14 @@ function renderOnlineRoom(){
  let html=`<div class="online-muted">${r.phase==='play'?'Round in progress':r.phase==='dealer'?'Dealer turn':r.phase==='settled'?'Round settled':'Waiting for bets'}${r.host?' · You are host':''}</div><div style="margin:8px 0"><strong>Dealer</strong><div class="online-hand">${r.dealer.map(onlineCard).join('')}</div>${r.dealerTotal!==undefined?'Total: '+r.dealerTotal:''}</div>`;
  for(const p of r.players){html+=`<div class="online-player"><div><strong>${escapeOnline(p.name)}</strong> ${p.userId===r.hostId?'👑':''} ${p.online?'':'(disconnected)'}<br>Bankroll ${Number(p.bankroll).toFixed(2)} · Bet ${Number(p.bet).toFixed(2)}${p.hands.map((h,i)=>`<div class="online-hand">${h.cards.map(onlineCard).join('')}<span class="online-muted">Hand ${i+1}: ${h.total}${h.result?' · '+escapeOnline(h.result.label)+' ('+(h.result.net>=0?'+':'')+Number(h.result.net).toFixed(2)+')':''}</span></div>`).join('')}</div><span>${p.ready?'Ready':'Bet needed'}</span></div>`;}
  const me=r.players.find(p=>p.userId===onlineUserId);if(me){
-  if(r.phase==='lobby'||r.phase==='settled')html+=`<div class="online-actions"><input id="onlineBetAmount" type="number" min="1" max="${me.bankroll}" value="${Math.min(25,Math.max(1,me.bankroll))}" aria-label="Your bet"><button id="onlineSetBet" ${me.bankroll<1?'disabled':''}>Set bet</button>${me.bankroll<1?'<button id="onlineTopup">Top up +1000</button>':''}<button id="onlineLeave">Leave table</button></div>`;
+  if(r.phase==='lobby'||r.phase==='settled')html+=`<div class="online-actions"><input id="onlineBetAmount" type="number" min="1" max="${me.bankroll}" value="${Math.min(25,Math.max(1,me.bankroll))}" aria-label="Your bet"><button id="onlineSetBet" ${me.bankroll<1?'disabled':''}>Set bet</button><button id="onlineLeave">Leave table</button></div>`;
   else if(r.phase==='play'&&r.currentUserId===onlineUserId){html+=`<div class="online-status online-success">Your turn · hand ${(r.currentHand||0)+1}</div><div class="online-actions"><button data-online-action="hit" class="go">Hit</button><button data-online-action="stand" class="go">Stand</button><button data-online-action="double">Double</button><button data-online-action="split">Split</button><button data-online-action="surrender">Surrender</button></div>`;}
   else if(r.phase==='play')html+='<div class="online-muted">Waiting for '+escapeOnline(r.players.find(p=>p.userId===r.currentUserId)?.name||'next player')+'…</div>';
  }
  root.innerHTML=html;
  const bet=$('onlineSetBet');if(bet)bet.onclick=()=>onlineSend('bet',{amount:Number($('onlineBetAmount').value)});
  
- const topup=$('onlineTopup');if(topup)topup.onclick=()=>onlineSend('topup');
+ 
  const leave=$('onlineLeave');if(leave)leave.onclick=()=>onlineSend('leave');
  root.querySelectorAll('[data-online-action]').forEach(b=>b.onclick=()=>onlineSend('action',{action:b.dataset.onlineAction}));
 }

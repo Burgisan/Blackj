@@ -1,0 +1,22 @@
+'use strict';
+// Fill in every [BRACKET] before going live.
+const OWNER = { name: '[FULL NAME]', street: '[STREET AND NUMBER]', city: '[POSTCODE AND CITY]', email: '[EMAIL]', phone: '[PHONE]', vat: '',
+  database: '[DATABASE PROVIDER AND COUNTRY]', authority: 'Bayerisches Landesamt für Datenschutzaufsicht (BayLDA), Ansbach' };
+const o = OWNER;
+const who = `<p>${o.name}<br>${o.street}<br>${o.city}<br>Germany</p><p>Email: ${o.email}<br>Phone: ${o.phone}${o.vat ? '<br>VAT ID: ' + o.vat : ''}</p>`;
+const pages = {
+  impressum: ['Impressum', `<p>Information according to § 5 DDG</p>${who}`],
+  datenschutz: ['Privacy policy (Datenschutzerklärung)', `<h2>Controller</h2>${who}
+<h2>What we process and why</h2><ul>
+<li>Account: username, password hash, chips, game statistics, creation date. Needed to provide the game (Art. 6(1)(b) GDPR). Kept until you delete your account. Your username, chips and results are visible to other players.</li>
+<li>Login: a session token stored in your browser and, hashed, on our server for up to 30 days. It is strictly necessary (§ 25(2) no. 2 TDDDG).</li>
+<li>Ad rewards: transaction ID and time, to credit chips and prevent abuse (Art. 6(1)(b) and (f) GDPR).</li>
+<li>Server logs, including IP address, for security and operation (Art. 6(1)(f) GDPR).</li></ul>
+<h2>Recipients</h2><p>Hosting: Render Services, Inc., USA. Database: ${o.database}. These providers may process data outside the EU under the safeguards of Art. 44 ff. GDPR.</p>
+<h2>Advertising</h2><p>Only if you agree, we load the rewarded-video player of AppLixir Inc., Seattle, USA. AppLixir and its advertising partners then receive your IP address and device data, may use cookies, and receive your internal player number so the reward can be credited (Art. 6(1)(a) GDPR, § 25(1) TDDDG). You can withdraw consent at any time with “Withdraw ad consent” in the lobby.</p>
+<h2>Your rights</h2><p>You have the rights of access, rectification, erasure, restriction, data portability and objection (Art. 15–21 GDPR). You can delete your account in the lobby. You may complain to a supervisory authority, for example ${o.authority}.</p>`],
+  terms: ['Terms of use', `<p>This is a free game for adults aged 18 or over.</p><p>Chips are virtual. They have no monetary value and cannot be bought, sold, transferred or paid out. There is nothing to win.</p><p>Watching an ad is voluntary. Cheating or automated use may lead to account deletion. The game may change or be unavailable at any time.</p><p>Provider: see the <a href="/impressum">Impressum</a>.</p>`]
+};
+module.exports = app => {
+  for (const [path, [title, body]] of Object.entries(pages)) app.get('/' + path, (_req, res) => res.send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:40em;margin:auto;padding:20px"><p><a href="/">← Game</a></p><h1>${title}</h1>${body}`));
+};
