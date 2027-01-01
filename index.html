@@ -502,7 +502,7 @@ select,input{background:#101d19;border-color:#35483f}
 </style>
 <section id="onlinePanel" hidden aria-label="Online multiplayer">
  <div class="online-shell">
-  <header class="lb-head"><h2><img src="/favicon.svg" alt="" width="28" height="28">blackJ</h2><button id="onlineClose" type="button" aria-label="Close">✕</button></header>
+  <header class="lb-head"><h2><img src="/favicon.svg" alt="" width="28" height="28">blackJ</h2></header>
   <div id="onlineAuth">
    <nav class="lb-tabs"><button type="button" data-tab="login" aria-selected="true">Log in</button><button type="button" data-tab="signup" aria-selected="false">Create account</button></nav>
    <div data-pane="login"><input id="onlineLoginName" autocomplete="username" maxlength="18" placeholder="Username"><input id="onlineLoginPass" type="password" autocomplete="current-password" placeholder="Password"><button id="onlineLogin" class="go">Log in</button></div>
@@ -1103,7 +1103,6 @@ function onlineConnect(){
 }
 function openOnline(){ $('onlinePanel').hidden=false;onlineConnect();if(onlineToken){$('onlineAuth').hidden=true;$('onlineGame').hidden=false;} }
 $('onlineOpen').addEventListener('click',openOnline);
-$('onlineClose').addEventListener('click',()=>{$('onlinePanel').hidden=true;});
 function onlineCredentials(prefix){return {username:$('online'+prefix+'Name').value.trim(),password:$('online'+prefix+'Pass').value};}
 $('onlineLogin').onclick=()=>onlineSend('login',onlineCredentials('Login'));
 $('onlineRegister').onclick=()=>onlineSend('register',onlineCredentials('Reg'));
@@ -1371,3 +1370,37 @@ body.table-mode #centerDealControls{bottom:calc(76px + env(safe-area-inset-botto
 })();
 </script>
 </body></html>
+
+
+<style>
+/* Keep the multiplayer lobby and table on the same green-and-gold blackJ design at every viewport width. */
+#onlinePanel{
+ background:radial-gradient(ellipse at 50% -18%,#183b31 0%,#0b211b 43%,#07110f 82%);
+ color:#f4f7f5;
+}
+#onlinePanel .online-shell{
+ width:100%;max-width:760px;margin:0 auto;padding:clamp(16px,3vw,26px);
+ border:1px solid #35483f;border-radius:18px;
+ background:linear-gradient(145deg,#101c19,#172722);
+ box-shadow:0 20px 60px #0008;
+}
+#onlinePanel .lb-head{justify-content:flex-start;border-bottom:1px solid #d6b46a55;padding-bottom:14px}
+#onlinePanel .lb-head h2{color:#e4c77f;font-size:22px;font-weight:750;letter-spacing:-.04em}
+#onlinePanel .online-card,#onlinePanel .lb-wallet{background:linear-gradient(145deg,#101c19,#172722);border:1px solid #35483f;border-radius:14px}
+#onlinePanel .online-muted,#onlinePanel .online-note,#onlinePanel .online-shell small{color:#91a29a}
+#onlinePanel .online-shell button{color:#edf4f0;background:#172522;border:1px solid #34463f;border-radius:10px;font-family:inherit;font-weight:600;box-shadow:none}
+#onlinePanel .online-shell button:hover:not(:disabled){background:#21352e;border-color:#78917f}
+#onlinePanel .online-shell button.go,#onlinePanel .online-shell .lb-play{background:linear-gradient(180deg,#e3c77f,#c7a85a);border-color:#e8d18f;color:#142018}
+#onlinePanel .online-shell input:not([type=checkbox]){background:#101d19;border-color:#35483f;color:#f4f7f5;border-radius:10px}
+#onlinePanel .lb-tabs{border-color:#35483f}
+#onlinePanel .lb-tabs button[aria-selected=true]{border-bottom-color:#d6b46a;color:#f4f7f5}
+#onlinePanel .online-room-code,#onlinePanel .online-status{color:#e4c77f}
+#onlinePanel .online-error{color:#ff9da3}
+#onlinePanel .online-success{color:#9be0b1}
+#onlinePanel .online-cardface{border-radius:7px;box-shadow:0 5px 12px #0005}
+#onlinePanel .lb-menu > div{background:#151f1b;border-color:#35483f}
+@media(max-width:700px){
+ #onlinePanel{padding:10px}
+ #onlinePanel .online-shell{max-width:560px;padding:14px;border-radius:14px}
+}
+</style>
