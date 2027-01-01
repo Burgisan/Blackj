@@ -17,6 +17,13 @@ style.textContent = `
 .ot-seat .online-hand,.ot-dealer .online-hand{justify-content:center;gap:3px}
 @media(max-width:700px){.ot-felt{border-radius:18px;display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:6px;padding:8px;min-height:0}
 .ot-dealer{position:static;width:100%}.ot-seat{position:static;transform:none;width:47%}}`;
+style.textContent += `
+.online-hand.twenty-one-celebrate{position:relative;animation:online21Glow .78s ease-out both;z-index:2}
+.online-hand.twenty-one-celebrate::after{content:"21!";position:absolute;top:-15px;left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:999px;background:#d9bd72;color:#111a16;font:800 10px/1.3 system-ui,sans-serif;box-shadow:0 2px 12px #e8c66b88;pointer-events:none;animation:online21Tag .9s ease-out both}
+@keyframes online21Glow{0%{filter:brightness(1.7)}25%{box-shadow:0 0 0 3px #e7c56a99,0 0 24px #e7c56a88}100%{filter:none;box-shadow:none}}
+@keyframes online21Tag{0%{opacity:0;translate:0 5px}20%{opacity:1}100%{opacity:0;translate:0 -9px}}
+@media(prefers-reduced-motion:reduce){.online-hand.twenty-one-celebrate,.online-hand.twenty-one-celebrate::after{animation:none}.online-hand.twenty-one-celebrate::after{opacity:1}}
+`;
 style.textContent += 'body #onlinePanel{backdrop-filter:none}';
 document.head.append(style);
 const view = document.createElement('div');
@@ -53,15 +60,19 @@ window.adsbygoogle = window.adsbygoogle || [];
 window.adBreak = window.adConfig = function (options) {
   (window.adsbygoogle = window.adsbygoogle || []).push(options);
 };
-let adsReady = false;
+let adsReady = false, adPlacementPending = false, lastAdStatus = 'not requested';
 function prepareAd() {
-  if (!adsReady || typeof window.adBreak !== 'function') return;
+  if (!adsReady || typeof window.adBreak !== 'function' || adPlacementPending) return;
   showAd = null;
+  adPlacementPending = true;
   window.adBreak({type: 'reward', name: 'lobby-chips',
     beforeReward: show => { showAd = show; },
     adViewed: () => { onReward?.(); },
     adDismissed: () => note('The ad was closed early, so no chips were added.'),
-    adBreakDone: () => {}});
+    adBreakDone: info => {
+      adPlacementPending = false;
+      lastAdStatus = info?.breakStatus || 'unknown';
+    }});
 }
 function loadAds() {
   if (!adConfigData.client || !agreed()) return;
@@ -97,7 +108,13 @@ window.watchAd = (reward, started) => {
     $('otNo').onclick = () => toast.hidden = true;
     return;
   }
-  if (!showAd) { if ($('adsenseSdk')) prepareAd(); return note('No ad is available right now. Try again in a moment.'); }
+  if (!showAd) {
+    if ($('adsenseSdk') && adsReady) prepareAd();
+    const status = adPlacementPending ? 'Google is still checking for an eligible ad.' :
+      lastAdStatus === 'not requested' ? 'The ad placement has not been requested yet.' :
+      'Google placement status: ' + lastAdStatus + '.';
+    return note(status + ' This can mean no suitable ad was available, the placement was capped, or the publisher is not enabled for H5 Games ads. Try again shortly.');
+  }
   onReward = () => { reward(); setTimeout(prepareAd, 0); };
   started?.(); const show = showAd; showAd = null; show();
 };
@@ -163,6 +180,7 @@ onlineStatus = function (text, isError) {
   if (n && isError) n.textContent = text;
 };
 
+const online21Celebrated = new Set();
 renderOnlineRoom = function () {
   const r = onlineRoom;
   clearInterval(clock);
@@ -174,7 +192,12 @@ renderOnlineRoom = function () {
   const n = r.players.length;
   const seats = r.players.map((p, i) => {
     const x = n === 1 ? 50 : 10 + 80 * i / (n - 1), y = 62 - Math.pow((x - 50) / 40, 2) * 20;
-    const hands = p.hands.map((h, k) => `<div class="online-hand">${h.cards.map(onlineCard).join('')}</div><div>${h.total}${p.hands.length > 1 && p.userId === r.currentUserId && k === r.currentHand ? ', playing' : ''}${h.result ? ` ${esc(h.result.label)} ${h.result.net >= 0 ? '+' : ''}${h.result.net.toFixed(2)}` : ''}</div>`).join('');
+    const hands = p.hands.map((h, k) => {
+      const key = p.userId + ':' + k + ':' + h.cards.map(c => c.id || c.r + c.s).join('|');
+      const celebrate = h.total === 21 && !online21Celebrated.has(key);
+      if (celebrate) { online21Celebrated.add(key); if (online21Celebrated.size > 500) online21Celebrated.delete(online21Celebrated.values().next().value); }
+      return `<div class="online-hand${celebrate ? ' twenty-one-celebrate' : ''}">${h.cards.map(onlineCard).join('')}</div><div>${h.total}${p.hands.length > 1 && p.userId === r.currentUserId && k === r.currentHand ? ', playing' : ''}${h.result ? ` ${esc(h.result.label)} ${h.result.net >= 0 ? '+' : ''}${h.result.net.toFixed(2)}` : ''}</div>`;
+    }).join('');
     return `<div class="ot-seat ${p.userId === r.currentUserId ? 'turn' : ''} ${p === me ? 'me' : ''}" style="left:${x}%;top:${y - 18}%">${hands}<strong>${esc(p.name)}</strong><br>${p.bankroll.toFixed(2)}<br>${p.bet ? 'Bet ' + p.bet : p.sitting ? 'Sitting out' : 'No bet'}${p.nextBet != null ? ', next ' + p.nextBet : ''}${r.phase === 'play' && p.last ? '<br>Last: ' + esc(p.last) : ''}${p.online ? '' : ', disconnected'}</div>`;
   }).join('');
   let bar = '';
