@@ -306,6 +306,7 @@ select,input{background:#101d19;border-color:#35483f}
   <details class="utility-menu">
    <summary>Settings</summary>
    <div class="utility-content">
+    <label>Seats <select id="seatCountControl" onchange="setSeatCount(this.value)"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
     <label>Decks <select id="decks"></select></label><span id="left"></span>
     <label class="shoe-option"><input id="autoShuffle" type="checkbox" checked> Auto-shuffle at ⅔ used</label>
     <button id="view" aria-pressed="false">Whole table</button><button id="tableMode" aria-pressed="false">Table mode</button>
@@ -433,7 +434,7 @@ function renderBankrollBoard(){
  const board=$('bankrollBoard');if(!board)return;
  board.innerHTML='<div class="board-title"><span>BANKROLLS</span><span>SESSION</span></div>'+activePlayers().slice().sort((a,b)=>(Number(b.bank)||0)-(Number(a.bank)||0)||String(a.n).localeCompare(String(b.n))).map(p=>{
   const st=p.stats||{wins:0,losses:0,pushes:0,net:0},net=money(st.net||0),cls=net>0?'stat-positive':net<0?'stat-negative':'stat-neutral';
-  return `<div class="board-row"><span class="board-name">${p.n}${p.dai?' · dAI':p.gai?' · gAI':p.pai?' · pAI':p.ai?' · AI':''}<span class="board-meta">W ${st.wins||0} · L ${st.losses||0} · P ${st.pushes||0}</span></span><span class="board-right">${money(p.bank)}<span class="board-meta ${cls}">${signedMoney(net)}</span></span></div>`
+  return `<div class="board-row"><span class="board-name">${p.n}${p.dai?' · dAI':p.gai?' · gAI':p.pai?' · pAI':p.ai?' · AI':''}</span><span class="board-right">${money(p.bank)}<span class="board-meta ${cls}">${signedMoney(net)}</span></span></div>`
  }).join('');
 }
 function rollDaiBetProfile(p){
@@ -862,7 +863,7 @@ function render(wait=true){
   el.classList.toggle('on',phase!=='bet'&&i===pi);
   el.innerHTML=`<b>${p.n}</b><span class="seat-type">${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</span><div class="seat-wager">Bet <strong class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</strong></div><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
  let a='',turn=null;
- if(phase==='bet')a=`<label>Seats <select aria-label="Number of seats" onchange="setSeatCount(this.value)">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===seatCount?'selected':''}>${n}</option>`).join('')}</select></label>`+activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)"><small>Available ${money(p.bank)}${p.sitOutForRound?' · sitting out':''}</small></label>${p.bank<5?btn('Watch ad: +100 ('+p.n+')',`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
+ if(phase==='bet')a=activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)"><small>Available ${money(p.bank)}${p.sitOutForRound?' · sitting out':''}</small></label>${p.bank<5?btn('Watch ad: +100 ('+p.n+')',`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
  else if(dealerRevealing||phase==='reveal')a='<span>Dealer is revealing…</span>';
  else if(phase==='ins')a=`${P[pi].n}: take insurance? ${btn('Insure','insure(true)',P[pi].bank>=P[pi].hands[0].bet/2)} ${btn('No insurance','insure(false)')}`;
  else{const p=P[pi],h=p.hands[hi],two=h.cards.length===2;a=p.ai?`<span>${p.n} is thinking…</span>`:'';turn={p,h,two}}
@@ -1079,4 +1080,9 @@ body.table-mode #handBar{flex:0 0 auto;margin:4px auto 0}
 body.table-mode .rules-disclosure{display:none}
 body.table-mode #chatPanel{position:fixed;z-index:70;right:12px;bottom:12px;width:min(760px,calc(100vw - 24px));max-height:42vh;margin:0}
 @media(max-width:700px){body.table-mode main{padding:5px;gap:4px}body.table-mode .app-header{flex-basis:44px;height:44px}body.table-mode #actions{flex-basis:20vh;max-height:20vh}body.table-mode #bankrollBoard{margin:0}}
+</style><style>
+/* Small final layout refinements */
+body{padding-bottom:0!important}
+.utility-content #left{font-size:11px;color:#8792a2}
+#onlinePanel .lb-head h2{letter-spacing:-.04em}
 </style></body></html>
