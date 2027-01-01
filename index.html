@@ -405,6 +405,9 @@ function scheduleKeepPlayingDeal(){
  keepPlayingTimer=setTimeout(()=>{
   keepPlayingTimer=null;
   if(!keepPlaying||!allSeatsAI()||phase!=='bet')return;
+  // Outside table mode the camera needs a short settle after the dealer reveal.
+  // Retry rather than letting an autoplay deal disappear behind the busy guard.
+  if(busy||dealerRevealing){keepPlayingTimer=setTimeout(scheduleKeepPlayingDeal,150);return;}
   const eligible=activePlayers().filter(p=>Number(p.bet)>0);
   if(!eligible.length||eligible.some(p=>Number(p.bet)>Number(p.bank))){note='Keep playing paused: no valid AI bets are available. Adjust the bankrolls or bets to continue.';render(false);return}
   deal();
@@ -859,7 +862,7 @@ function render(wait=true){
    el.style.width=w;el.style.left=x+'%';el.style.top=y+'%';el.style.marginLeft='0';el.style.transform='translateX(-50%)';
   }
   else if(tableMode){const x=seatCount===1?500:110+780*i/(seatCount-1),dx=x-500,y=430-.00135*dx*dx,w=seatCount>=6?148:(seatCount===5?172:(seatCount===4?204:(seatCount===3?244:(seatCount===2?282:320))));el.style.width=w+'px';el.style.left=x+'px';el.style.top=y+'px';el.style.marginLeft=(-w/2)+'px';el.style.transform='none';}
-  else{const w=seatWidth();el.style.width=w+'px';el.style.left='500px';el.style.top='90px';el.style.marginLeft=(-w/2)+'px';el.style.transform=`rotate(${seatAngle(i)}deg) translateY(${seatRadius()}px)`;}
+  else{const w=seatWidth(),angle=seatAngle(i)*Math.PI/180,radius=seatRadius();el.style.width=w+'px';el.style.left='500px';el.style.top='90px';el.style.marginLeft=(-w/2)+'px';el.style.transform=`translate(${-Math.sin(angle)*radius}px,${Math.cos(angle)*radius}px)`;}
   el.classList.toggle('on',phase!=='bet'&&i===pi);
   el.innerHTML=`<b>${p.n}</b><span class="seat-type">${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</span><div class="seat-wager">Bet <strong class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</strong></div><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
  let a='',turn=null;
