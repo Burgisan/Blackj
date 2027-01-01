@@ -1264,15 +1264,11 @@ function aim(){
  const k=Math.min(W/(near?420:1000),H/(near?600:660),1.15);
  $('world').style.transform=`translate(${W/2}px,${H/2}px) scale(${k}) translate(0px,${near?-232:-250}px) rotate(${-a}deg) translate(-500px,-90px)`;
  $('dealer').style.transform=`rotate(${a}deg)`}
-function follow(wait){
- // Mobile uses a fixed, reflowed full-table layout; no camera chase on a small screen.
- // Table mode and dealer reveals also remain camera-locked.
- if(mobileViewport()||tableMode||dealerRevealing||dealerViewLocked)return;
- const want=full||phase==='bet'?null:pi;
- if(want===goal)return;
- const from=goal;goal=want;busy=true;clearTimeout(holdT);clearTimeout(moveT);
- // Start promptly, then let the viewport settle before enabling the next player action.
- holdT=setTimeout(()=>{aim();moveT=setTimeout(()=>{busy=false;render()},CAMERA_SETTLE_MS)},wait&&from!==null?CAMERA_HOLD_MS:0)}
+function follow(){
+ // Keep the offline table camera fixed. Dealing, player turns, split hands,
+ // and dealer reveals must never pan or rotate the table automatically.
+ return;
+}
 const celebrated21Hands=new WeakSet();
 function render(wait=true){
  follow(wait);
