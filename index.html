@@ -434,6 +434,35 @@ select,input{background:#101d19;border-color:#35483f}
 #onlinePanel .lb-menu summary:after{content:"⌄";margin-left:9px;color:#a6b8ae}
 #onlinePanel .lb-menu[open] summary{border-color:#d6b46a;background:#20372a}
 @media(max-width:500px){#onlinePanel .lb-menu{right:50px}#onlinePanel .lb-menu summary{max-width:135px;padding:8px 10px;font-size:12px}}
+
+/* Account control refinement: separate it from the close button and give it a clear, compact hierarchy. */
+#onlineGame > .lb-menu{
+ position:relative;top:auto;right:auto;display:block;width:max-content;max-width:100%;
+ margin:0 0 14px auto;z-index:3;
+}
+#onlinePanel .lb-menu summary{
+ display:flex;align-items:center;gap:0;max-width:min(220px,calc(100vw - 112px));
+ min-height:40px;padding:8px 12px;border:1px solid #53634a;border-radius:12px;
+ background:linear-gradient(145deg,#1b2922,#111b18);color:#f0d58b;
+ box-shadow:0 3px 10px #0002;font-size:13px;font-weight:700;letter-spacing:.01em;
+}
+#onlinePanel .lb-menu summary:before{
+ content:"@";display:inline-grid;place-items:center;flex:none;width:20px;height:20px;
+ margin-right:9px;border:1px solid #d6b46a66;border-radius:50%;
+ background:#d6b46a14;color:#e4c77f;font-size:11px;font-weight:800;
+}
+#onlinePanel .lb-menu summary:after{margin-left:10px;font-size:12px;opacity:.8}
+#onlinePanel .lb-menu[open] summary{border-color:#d6b46a;background:#20372a}
+#onlinePanel .lb-menu > div{
+ top:calc(100% + 7px);width:220px;padding:9px;border:1px solid #35483f;
+ border-radius:12px;background:#151f1b;box-shadow:0 14px 34px #0008;
+}
+#onlinePanel .lb-menu > div button{width:100%;text-align:left;justify-content:flex-start}
+@media(max-width:500px){
+ #onlineGame > .lb-menu{margin-bottom:12px}
+ #onlinePanel .lb-menu summary{max-width:min(190px,calc(100vw - 112px));min-height:38px;padding:7px 10px;font-size:12px}
+}
+
 </style>
 </head><body><main>
 <header class="app-header">
