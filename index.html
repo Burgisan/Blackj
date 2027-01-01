@@ -851,6 +851,7 @@ function follow(wait){
  const from=goal;goal=want;busy=true;clearTimeout(holdT);clearTimeout(moveT);
  // Start promptly, then let the viewport settle before enabling the next player action.
  holdT=setTimeout(()=>{aim();moveT=setTimeout(()=>{busy=false;render()},CAMERA_SETTLE_MS)},wait&&from!==null?CAMERA_HOLD_MS:0)}
+const celebrated21Hands=new WeakSet();
 function render(wait=true){
  follow(wait);
  $('stage').classList.toggle('mobile-few-seats',mobileViewport()&&seatCount<=3);
@@ -864,7 +865,7 @@ function render(wait=true){
   else if(tableMode){const x=seatCount===1?500:110+780*i/(seatCount-1),dx=x-500,y=430-.00135*dx*dx,w=seatCount>=6?148:(seatCount===5?172:(seatCount===4?204:(seatCount===3?244:(seatCount===2?282:320))));el.style.width=w+'px';el.style.left=x+'px';el.style.top=y+'px';el.style.marginLeft=(-w/2)+'px';el.style.transform='none';}
   else{const w=seatWidth(),angle=seatAngle(i)*Math.PI/180,radius=seatRadius();el.style.width=w+'px';el.style.left='500px';el.style.top='90px';el.style.marginLeft=(-w/2)+'px';el.style.transform=`translate(${-Math.sin(angle)*radius}px,${Math.cos(angle)*radius}px)`;}
   el.classList.toggle('on',phase!=='bet'&&i===pi);
-  el.innerHTML=`<b>${p.n}</b><span class="seat-type">${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</span><div class="seat-wager">Bet <strong class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</strong></div><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
+  el.innerHTML=`<b>${p.n}</b><span class="seat-type">${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</span><div class="seat-wager">Bet <strong class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</strong></div><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),celebrate=t.t===21&&!celebrated21Hands.has(h),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';if(celebrate)celebrated21Hands.add(h);return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}${celebrate?' twenty-one-celebrate':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
  let a='',turn=null;
  if(phase==='bet')a=activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)"><small>Available ${money(p.bank)}${p.sitOutForRound?' · sitting out':''}</small></label>${p.bank<5?btn('Watch ad: +100 ('+p.n+')',`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
  else if(dealerRevealing||phase==='reveal')a='<span>Dealer is revealing…</span>';
@@ -1167,5 +1168,12 @@ body.table-mode #handBar{position:fixed;left:50%;bottom:8px;transform:translateX
   main { padding-left:18px; padding-right:18px; }
   #stage { height:clamp(420px,62vh,580px); }
 }
+</style>
+<style>
+.hand.twenty-one-celebrate{position:relative;animation:twentyOneGlow .78s ease-out both;z-index:2}
+.hand.twenty-one-celebrate::after{content:"21!";position:absolute;top:-18px;left:50%;transform:translateX(-50%);padding:2px 8px;border-radius:999px;background:#d9bd72;color:#111a16;font:800 10px/1.4 system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 2px 12px #e8c66b88;pointer-events:none;animation:twentyOneTag .9s ease-out both}
+@keyframes twentyOneGlow{0%{filter:brightness(1.7);box-shadow:0 0 0 0 #e7c56a00}25%{box-shadow:0 0 0 3px #e7c56a99,0 0 24px #e7c56a88}100%{filter:none;box-shadow:0 0 0 0 #e7c56a00}}
+@keyframes twentyOneTag{0%{opacity:0;translate:0 5px}20%{opacity:1}100%{opacity:0;translate:0 -9px}}
+@media(prefers-reduced-motion:reduce){.hand.twenty-one-celebrate,.hand.twenty-one-celebrate::after{animation:none}.hand.twenty-one-celebrate::after{opacity:1}}
 </style>
 </body></html>
