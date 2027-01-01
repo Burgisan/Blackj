@@ -12,7 +12,7 @@ style.textContent = `
 #otable input{width:100px;min-height:40px;padding:7px 10px;border:1px solid #35483f;border-radius:9px;background:#101d19;color:#edf4f0;font-variant-numeric:tabular-nums}
 .ot-top{width:min(100%,1320px);margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px}
 .ot-top strong{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.01em}
-.ot-top strong:before{content:"bJ";display:grid;place-items:center;width:34px;height:34px;border:1px solid #d6b46a66;border-radius:10px;color:#e4c77f;background:#172522;font-size:15px;font-weight:800}
+.ot-top strong:before{content:"";display:block;width:34px;height:34px;border:0;border-radius:10px;background:url("/favicon.svg") center/contain no-repeat}
 .online-room-code{display:inline-flex;align-items:center;padding:5px 10px;border:1px solid #d6b46a55;border-radius:7px;background:#d6b46a12;color:#e4c77f;font-size:12px;letter-spacing:.17em;font-weight:800}
 #otClock{margin-left:auto;color:#a6b8ae;font-size:12px;font-variant-numeric:tabular-nums}
 .ot-scroll{display:grid;place-items:center;overflow:auto;min-height:0;padding:2px}
