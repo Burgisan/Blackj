@@ -238,7 +238,7 @@ async function handle(ws,msg){
     if(seatedElsewhere(ws.user.id,null))return sendError(ws,'Leave your table first.');
     await pool.query('DELETE FROM bj_users WHERE id=$1',[ws.user.id]);ws.user=null;send(ws,'deleted');return;
   }
-  if(msg.type==='adStart'){ws.adStarted=seatedElsewhere(ws.user.id,null)?0:Date.now();return;}
+  if(msg.type==='adStart'){ws.adStarted=AD_CLIENT&&!seatedElsewhere(ws.user.id,null)?Date.now():0;return;}
   if(msg.type==='adViewed'){
     // AdSense only reports completion to the browser: require a started ad, a minimum duration and a daily cap.
     const started=ws.adStarted;ws.adStarted=0;
