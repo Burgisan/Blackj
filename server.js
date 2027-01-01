@@ -85,7 +85,7 @@ app.get('/api/admin/audit',adminOnly,async(_req,res)=>{
 });
 app.post('/api/admin/players/:id/adjust',adminOnly,async(req,res)=>{
   const id=String(req.params.id), amount=Number(req.body?.amount), reason=String(req.body?.reason||'').trim().slice(0,500);
-  if(!/^\\d+$/.test(id)||!Number.isFinite(amount)||Math.abs(amount)>100000000||!reason||reason.length>500)return res.status(400).json({error:'Enter a valid adjustment and a justification of up to 500 characters.'});
+  if(!/^\d+$/.test(id)||!Number.isFinite(amount)||Math.abs(amount)>100000000||!reason||reason.length>500)return res.status(400).json({error:'Enter a valid adjustment and a justification of up to 500 characters.'});
   const c=await pool.connect();try{await c.query('BEGIN');
     const before=await c.query('SELECT username,bankroll FROM bj_users WHERE id=$1 FOR UPDATE',[id]);
     if(!before.rows[0]){await c.query('ROLLBACK');return res.status(404).json({error:'Player not found.'});}
@@ -97,7 +97,7 @@ app.post('/api/admin/players/:id/adjust',adminOnly,async(req,res)=>{
 });
 app.post('/api/admin/players/:id/reset',adminOnly,async(req,res)=>{
   const id=String(req.params.id),reason=String(req.body?.reason||'').trim().slice(0,500);
-  if(!/^\\d+$/.test(id)||!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
+  if(!/^\d+$/.test(id)||!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
   const c=await pool.connect();try{await c.query('BEGIN');
     const before=await c.query('SELECT username,wins,losses,pushes,net FROM bj_users WHERE id=$1 FOR UPDATE',[id]);
     if(!before.rows[0]){await c.query('ROLLBACK');return res.sendStatus(404);}
@@ -108,7 +108,7 @@ app.post('/api/admin/players/:id/reset',adminOnly,async(req,res)=>{
 });
 app.post('/api/admin/players/:id/suspend',adminOnly,async(req,res)=>{
   const id=String(req.params.id),reason=String(req.body?.reason||'').trim().slice(0,500),suspended=req.body?.suspended===true;
-  if(!/^\\d+$/.test(id)||!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
+  if(!/^\d+$/.test(id)||!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
   const exists=await pool.query('SELECT u.username,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u WHERE u.id=$1',[id]);if(!exists.rows[0])return res.sendStatus(404);
   if(Boolean(exists.rows[0].suspended)===suspended)return res.status(409).json({error:'The player already has that access status.'});
   if(suspended){await pool.query('INSERT INTO bj_user_suspensions(user_id,reason) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET reason=EXCLUDED.reason',[id,reason]);await pool.query('DELETE FROM bj_sessions WHERE user_id=$1',[id]);}
