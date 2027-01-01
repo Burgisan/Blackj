@@ -192,6 +192,90 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 }
 .site-footer{max-width:980px;margin:12px auto 0;padding:12px 16px 22px;text-align:center;color:#a9bbc0;font:12px/1.5 system-ui,sans-serif}
 .site-footer a{color:inherit;margin:0 8px}
+
+/* Modern casino-style visual refresh: presentation only; game logic and table geometry stay intact. */
+:root{
+ --felt:#0c5a43;--deep:#071b17;--ink:#f4f7f5;--brass:#d6b46a;
+ --card:#fffefa;--red:#c52f43;--black:#15201c;
+ --surface:#101b19;--surface-raised:#172522;--muted:#91a29a;
+ color-scheme:dark;
+}
+html{background:#07110f}
+body{
+ background:radial-gradient(ellipse at 50% -18%,#183b31 0%,#0b211b 43%,#07110f 82%);
+ color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ letter-spacing:-.012em;
+}
+main{max-width:1180px;padding:18px 22px 10px}
+h1{font:750 22px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.04em;margin:4px 0 12px;color:#f8faf8}
+.bar{gap:9px;margin:10px 0}
+button,select,input{
+ font:600 13px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;
+ color:#edf4f0;background:#172522;border:1px solid #34463f;border-radius:9px;
+ padding:10px 14px;min-height:38px;transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease;
+}
+button:hover:not(:disabled){background:#21352e;border-color:#78917f;transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0)}
+button.go{background:linear-gradient(180deg,#e3c77f,#c7a85a);border-color:#e8d18f;color:#142018;box-shadow:0 3px 12px #0003}
+button.go:hover:not(:disabled){background:linear-gradient(180deg,#f0d994,#d8b96c);border-color:#f0d994}
+button:disabled{opacity:.34}
+select,input{background:#101d19;border-color:#35483f}
+:focus-visible{outline:2px solid #f1d58f;outline-offset:3px}
+#stage{
+ height:clamp(440px,68vh,650px);border:1px solid #496356;border-radius:18px;
+ background:radial-gradient(ellipse at 50% 40%,#102b23,#07130f 76%);
+ box-shadow:0 20px 60px #0005,inset 0 1px #ffffff08;
+}
+.felt{
+ border:14px solid #493b2b;
+ box-shadow:0 0 0 2px #b69a5e inset,0 18px 55px #0009;
+ background:radial-gradient(ellipse at 50% 5%,#11734f 0%,#0b543b 50%,#073c2d 100%);
+}
+.seat{color:#f4f7f5;text-shadow:0 1px 2px #0008}
+.seat.on{border-color:#e4c879;background:#f4d98d16;box-shadow:0 0 0 1px #e4c87955,0 8px 26px #0003}
+.seat:not(.on){background:#061a14a8}
+.cards .c{border-radius:7px;box-shadow:0 5px 12px #0005,0 1px 1px #0003}
+#dealer{font-weight:750;text-shadow:0 2px 5px #0008}
+#msg{font:600 13px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;color:#e5ca83;letter-spacing:0}
+#actions{gap:8px;align-items:center}
+#actions button{min-width:76px}
+.bet-seat-wrap>.bet-seat{
+ background:#101c18;border:1px solid #30483d;border-radius:11px;padding:10px 9px;
+ box-shadow:0 5px 18px #0002;font:600 12px/1.35 Inter,ui-sans-serif,system-ui,sans-serif;
+}
+.bet-seat small{color:#9eafa5}
+.bet-seat-wrap>button{border-radius:8px}
+#bankrollBoard{
+ border:1px solid #35483f;border-radius:12px;
+ background:linear-gradient(145deg,#101c19f2,#172722f5);
+ box-shadow:0 10px 32px #0005;
+}
+#bankrollBoard .board-title{color:#dfc477}
+#chatPanel{border:1px solid #35483f;border-radius:13px;background:#101b19;box-shadow:0 14px 40px #0005}
+#chatHead{color:#dfc477;border-color:#293b33;font:700 12px/1.3 Inter,ui-sans-serif,system-ui,sans-serif}
+.site-footer{color:#71847a;font-size:11px}
+.site-footer a{text-decoration:none}
+.site-footer a:hover{color:#e2c77f}
+.center-deal{background:linear-gradient(180deg,#f1d991,#c9a95c);border-color:#f6dfa6;box-shadow:0 3px 0 #806a3d,0 10px 28px #0008}
+.keep-playing,.keep-speed{background:#10231c;border-color:#48634e;box-shadow:0 5px 18px #0005}
+@media(max-width:700px){
+ main{padding:10px 9px 8px}
+ h1{font-size:19px;margin:2px 0 8px}
+ .bar{gap:6px;margin:6px 0}
+ .bar button,.bar select{min-height:38px;border-radius:9px}
+ #stage{height:clamp(360px,52dvh,510px);min-height:360px;border-radius:14px}
+ .felt{border-width:9px;box-shadow:0 0 0 2px #b69a5e inset,0 10px 26px #0008}
+ .seat{background:#071b15dc;border-color:#52705e;border-radius:10px;box-shadow:0 5px 16px #0006}
+ .seat.on{border-color:#e4c879}
+ #actions{gap:6px}
+ #actions button{border-radius:9px}
+ #actions .bet-seat{background:#101c18;border-color:#30483d;border-radius:9px}
+ #bankrollBoard{background:#101c18;border-color:#30483d}
+}
+@media(prefers-reduced-motion:reduce){
+ button,select,input{transition:none}
+}
+
 </style></head><body><main>
 <h1>Blackjack</h1>
 <div class="bar">
