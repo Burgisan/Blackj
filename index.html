@@ -997,7 +997,7 @@ function render(wait=true){
  $('actions').innerHTML=a;
  {const on=!!turn&&!turn.p.ai,{p,h,two}=on?turn:{p:{bank:0},h:{cards:[]},two:false};$('handBar').innerHTML=on?btn('Hit (A)',"act('hit')",!h.aces,'go')+btn('Stand (D)',"act('stand')",true,'go')+btn('Double (X)',"act('double')",two&&p.bank>=h.bet&&!h.aces)+btn('Split (P)',"act('split')",canSplit(p,h))+btn('Surrender (R)',"act('surrender')",two&&!h.split):['Hit (A)','Stand (D)','Double (X)','Split (P)','Surrender (R)'].map(t=>btn(t,'',false)).join('');}
  const eligible=activePlayers().filter(p=>p.bet>0);
- $('centerDealControls').hidden=!(tableMode&&(phase==='bet'||keepPlaying));
+ $('centerDealControls').hidden=!(phase==='bet'||keepPlaying);
  $('centerDeal').hidden=phase!=='bet';
  $('centerDeal').disabled=busy||!shuffleReady||!eligible.length||eligible.some(p=>p.bet>p.bank);
  const keepLabel=$('keepPlayingLabel'),keepBox=$('keepPlaying');
@@ -1305,5 +1305,13 @@ body.table-mode #handBar{position:fixed;left:50%;bottom:8px;transform:translateX
 #actions:has(.bet-seat-wrap){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;overflow-y:visible!important;overscroll-behavior:auto!important}
 #actions:has(.bet-seat-wrap) .bet-seat-wrap,
 #actions:has(.bet-seat-wrap) .bet-seat{overflow:visible!important}
+</style>
+
+<style>
+/* Keep the deal action reachable without scrolling, in both normal and table layouts. */
+#centerDealControls{position:fixed!important;z-index:90;top:auto!important;left:50%!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%)!important;pointer-events:none}
+#centerDealControls .center-deal{pointer-events:auto;min-width:148px;min-height:48px;box-shadow:0 8px 26px #0008}
+body.table-mode #centerDealControls{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:700px){#centerDealControls{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}.center-deal{min-height:46px}}
 </style>
 </body></html>
