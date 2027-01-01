@@ -84,13 +84,20 @@ const toast = document.createElement('div');
 toast.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;margin:auto;max-width:480px;z-index:200;background:#0d2a3a;border:1px solid #d8b25e;border-radius:8px;padding:12px;text-align:center;color:#fff';
 toast.hidden = true; document.body.append(toast);
 function note(html, ms = 4000) { toast.innerHTML = html; toast.hidden = false; clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toast.hidden = true, ms); }
-// Google H5 Games Ad Placement API bootstrap. These globals must exist before
-// the asynchronous AdSense script loads; calls are queued until Google is ready.
-window.adsbygoogle = window.adsbygoogle || [];
-window.adBreak = window.adConfig = function (options) {
-  (window.adsbygoogle = window.adsbygoogle || []).push(options);
-};
+// The static AdSense site code is loaded from index.html. Actual rewarded
+// placements are still initialized only after the player gives ad consent.
 let adsReady = false, adPlacementPending = false, rewardJustViewed = false, lastAdStatus = 'not requested';
+function initializeAdPlacementApi() {
+  if (adsReady || !agreed()) return;
+  if (window.__blackjAdSenseFailed) {
+    note('Google ads could not be loaded. Check the publisher ID, AdSense approval and browser ad-blocking settings.');
+    return;
+  }
+  window.adConfig({preloadAdBreaks: 'on', onReady: () => {
+    adsReady = true;
+    prepareAd();
+  }});
+}
 function prepareAd() {
   if (!adsReady || typeof window.adBreak !== 'function' || adPlacementPending) return;
   showAd = null;
@@ -107,27 +114,21 @@ function prepareAd() {
 }
 function loadAds() {
   if (!adConfigData.client || !agreed()) return;
-  if ($('adsenseSdk')) {
-    if (adsReady) prepareAd();
+  const s = $('adsenseSdk');
+  if (!s) return note('The AdSense site code is missing from this page.');
+  if (window.__blackjAdSenseFailed) {
+    note('Google ads could not be loaded. Check the publisher ID, AdSense approval and browser ad-blocking settings.');
     return;
   }
-  const s = document.createElement('script');
-  s.id = 'adsenseSdk'; s.async = true; s.crossOrigin = 'anonymous';
-  s.dataset.adClient = adConfigData.client;
-  if (adConfigData.test) s.dataset.adbreakTest = 'on';
-  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(adConfigData.client);
-  s.onload = () => {
-    // Wait for Google's API and its preload step before enabling the reward button.
-    window.adConfig({preloadAdBreaks: 'on', onReady: () => {
-      adsReady = true;
-      prepareAd();
-    }});
-  };
-  s.onerror = () => {
-    note('Google ads could not be loaded. Check the publisher ID, AdSense approval and browser ad-blocking settings.');
-    s.remove();
-  };
-  document.head.append(s);
+  if (window.__blackjAdSenseLoaded) {
+    initializeAdPlacementApi();
+  } else {
+    s.addEventListener('load', initializeAdPlacementApi, {once: true});
+    s.addEventListener('error', () => {
+      window.__blackjAdSenseFailed = true;
+      note('Google ads could not be loaded. Check the publisher ID, AdSense approval and browser ad-blocking settings.');
+    }, {once: true});
+  }
 }
 fetch('/ad-config').then(r => r.json()).then(c => { adConfigData = c; loadAds(); }).catch(() => {});
 window.watchAd = (reward, started) => {
