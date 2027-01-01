@@ -938,7 +938,7 @@ function setBet(i,value){
  render();
  if(keepPlaying)scheduleKeepPlayingDeal();
 }
-function topUp(i){watchAd(()=>grantAd(i));}
+function topUp(i){grantAd(i);}
 function grantAd(i){
  const p=P[i];if(!p||i>=seatCount||phase!=='bet')return;
  p.bank+=100;
