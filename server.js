@@ -68,7 +68,7 @@ app.post('/api/admin/logout',adminOnly,(req,res)=>{
 });
 app.get('/api/admin/overview',adminOnly,async(_req,res)=>{
   const [users,tables,counts]=await Promise.all([
-    pool.query('SELECT u.id,u.username,u.bankroll,u.wins,u.losses,u.pushes,u.net,u.created_at,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u ORDER BY bankroll DESC,net DESC LIMIT 20'),
+    pool.query('SELECT u.id,u.username,u.bankroll,u.wins,u.losses,u.pushes,u.net,u.created_at,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u ORDER BY bankroll DESC,net DESC LIMIT 100'),
     Promise.resolve(tableList().map(t=>({...t,phase:rooms.get(t.code)?.phase||'unknown'}))),
     pool.query('SELECT COUNT(*)::int AS players,COALESCE(SUM(bankroll),0)::numeric(14,2) AS chips FROM bj_users')
   ]);
