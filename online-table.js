@@ -68,24 +68,8 @@ function loadAds() {
   prepareAd();
 }
 fetch('/ad-config').then(r => r.json()).then(c => { adConfigData = c; loadAds(); }).catch(() => {});
-// Stand-in until AdSense is connected (ADSENSE_CLIENT): a 5 second wait, then the reward.
-function placeholderAd(reward, started) {
-  if ($('otDecoy')) return;
-  started?.();
-  const box = document.createElement('div');
-  box.id = 'otDecoy';
-  box.style.cssText = 'position:fixed;inset:0;z-index:300;display:grid;place-content:center;background:#000e;color:#fff;text-align:center;padding:20px';
-  document.body.append(box);
-  const end = Date.now() + 5000;
-  const tick = () => {
-    const s = Math.ceil((end - Date.now()) / 1000);
-    if (s > 0) { box.innerHTML = `<h2>Ad placeholder</h2><p>A real ad will play here.</p><p>+100 chips in ${s}s</p>`; return setTimeout(tick, 200); }
-    box.remove(); reward();
-  };
-  tick();
-}
 window.watchAd = (reward, started) => {
-  if (adConfigData.client === null) return placeholderAd(reward, started);
+  if (adConfigData.client === null) return note('Rewarded ads are not configured on this server yet. No chips were added.');
   if (!adConfigData.client) return note('Still loading. Try again in a moment.');
   if (!agreed()) {
     note('Ads are provided by Google, which receives your IP address and device data and may set cookies. <a href="/datenschutz" target="_blank">Privacy policy</a><br><button id="otAgree" class="go">Agree</button> <button id="otNo">No</button>', 0);
@@ -137,9 +121,21 @@ onlineConnect = function () {
       if (m.type === 'authenticated') onlineSend('tables');
       if (m.type === 'left') onlineSend('tables');
     });
-    onlineSocket.addEventListener('close', () => { onlineRoom = null; renderOnlineRoom(); });
+    onlineSocket.addEventListener('close', () => { onlineStatus('Connection lost. Tap or press a key to reconnect.', true); });
   }
 };
+// Reconnect on the next user interaction, without forcing a page reload. The server
+// retains a disconnected seat briefly and restores it when the session authenticates.
+let reconnectAttempt = false;
+function reconnectOnActivity() {
+  if ($('onlinePanel').hidden || !onlineToken) return;
+  if (onlineSocket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(onlineSocket.readyState)) return;
+  if (reconnectAttempt) return;
+  reconnectAttempt = true;
+  onlineConnect();
+  setTimeout(() => { reconnectAttempt = false; }, 1500);
+}
+['pointerdown','keydown','touchstart','focusin'].forEach(type => document.addEventListener(type, reconnectOnActivity, {passive:true}));
 const status = onlineStatus;
 onlineStatus = function (text, isError) {
   status(text, isError);

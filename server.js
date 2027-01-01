@@ -101,9 +101,9 @@ function schedule(r){
     if(!r.dealAt||r.dealWait!==wait){clearTimeout(r.dealTimer);r.dealWait=wait;r.dealAt=Date.now()+wait;r.dealTimer=setTimeout(()=>{r.dealAt=0;try{startRound(r);}catch(e){r.note=e.message;broadcast(r);}},wait);}
   }
 }
-function destroy(r){clearTimeout(r.turnTimer);clearTimeout(r.dealTimer);rooms.delete(r.code);}
+function destroy(r){clearTimeout(r.turnTimer);clearTimeout(r.dealTimer);for(const p of r.players)clearTimeout(p.reconnectTimer);rooms.delete(r.code);}
 function broadcast(room){if(rooms.get(room.code)!==room)return;schedule(room);for(const p of room.players) if(p.ws) send(p.ws,'room',{room:publicRoom(room,p.userId)});pushTables();}
-function prune(r){r.players=r.players.filter(p=>p.ws);if(!r.players.length){destroy(r);pushTables();return;}if(!r.players.some(p=>p.userId===r.hostId))r.hostId=r.players[0].userId;}
+function prune(r){r.players=r.players.filter(p=>p.ws||p.reconnectTimer);if(!r.players.length){destroy(r);pushTables();return;}if(!r.players.some(p=>p.userId===r.hostId))r.hostId=r.players.find(p=>p.ws)?.userId||r.players[0].userId;}
 function seatedElsewhere(uid,code){return [...rooms.values()].some(r=>r.code!==code&&r.players.some(p=>p.userId===uid));}
 function sendError(ws,message){send(ws,'error',{message});}
 function getRoom(ws){const r=roomFor(ws);if(!r||!playerFor(r,ws)){sendError(ws,'You are no longer in that room.');return null;}return r;}
@@ -207,7 +207,12 @@ async function handle(ws,msg){
     const token=await issueSession(user.id);ws.user=profile(user);send(ws,'authenticated',{token,profile:profile(user),ads:await adsFor(user.id)});return;
   }
   if(msg.type==='auth'){
-    const user=await getUser(msg.token);if(!user)return sendError(ws,'Session expired. Please log in again.');ws.user=profile(user);send(ws,'authenticated',{profile:profile(user),ads:await adsFor(user.id)});return;
+    const user=await getUser(msg.token);if(!user)return sendError(ws,'Session expired. Please log in again.');ws.user=profile(user);
+    const seated=[...rooms.values()].map(r=>({r,p:r.players.find(p=>p.userId===String(user.id))})).find(x=>x.p);
+    if(seated){const {r,p}=seated;clearTimeout(p.reconnectTimer);p.reconnectTimer=null;p.ws=ws;p.name=user.username;ws.roomCode=r.code;}
+    send(ws,'authenticated',{profile:profile(user),ads:await adsFor(user.id)});
+    if(seated)broadcast(seated.r);
+    return;
   }
   if(msg.type==='leaderboard'){
     const q=await pool.query('SELECT username,bankroll,wins,losses,pushes,net FROM bj_users ORDER BY bankroll DESC,net DESC LIMIT 20');send(ws,'leaderboard',{rows:q.rows.map(x=>({username:x.username,bankroll:money(x.bankroll),wins:Number(x.wins),losses:Number(x.losses),pushes:Number(x.pushes),net:money(x.net)}))});return;
@@ -233,7 +238,7 @@ async function handle(ws,msg){
     if(seatedElsewhere(ws.user.id,null))return sendError(ws,'Leave your table first.');
     await pool.query('DELETE FROM bj_users WHERE id=$1',[ws.user.id]);ws.user=null;send(ws,'deleted');return;
   }
-  if(msg.type==='adStart'){ws.adStarted=seatedElsewhere(ws.user.id,null)?0:Date.now();return;}
+  if(msg.type==='adStart'){ws.adStarted=AD_CLIENT&&!seatedElsewhere(ws.user.id,null)?Date.now():0;return;}
   if(msg.type==='adViewed'){
     // AdSense only reports completion to the browser: require a started ad, a minimum duration and a daily cap.
     const started=ws.adStarted;ws.adStarted=0;
@@ -247,10 +252,11 @@ async function handle(ws,msg){
   }
   sendError(ws,'Unknown command.');
 }
+const RECONNECT_GRACE_MS=120000;
 wss.on('connection',ws=>{
   ws.isAlive=true;ws.on('pong',()=>ws.isAlive=true);
   ws.on('message',raw=>{let msg;try{msg=JSON.parse(raw.toString());}catch{return sendError(ws,'Invalid message.');}handle(ws,msg).catch(e=>{console.error(e);sendError(ws,'Server error. Please try again.');});});
-  ws.on('close',()=>{const r=roomFor(ws);if(r){const p=playerFor(r,ws);if(p){p.ws=null;if(r.hostId===p.userId){const replacement=r.players.find(x=>x.ws);if(replacement)r.hostId=replacement.userId;}if(r.phase==='play'&&r.currentPlayerId===p.userId){const h=p.hands[r.handIndex];if(h)h.done=true;r.handIndex++;nextTurn(r);}if(!busyRound(r))prune(r);broadcast(r);}}});
+  ws.on('close',()=>{const r=roomFor(ws);if(r){const p=playerFor(r,ws);if(p&&p.ws===ws){p.ws=null;if(r.hostId===p.userId){const replacement=r.players.find(x=>x.ws);if(replacement)r.hostId=replacement.userId;}if(r.phase==='play'&&r.currentPlayerId===p.userId){const h=p.hands[r.handIndex];if(h)h.done=true;r.handIndex++;nextTurn(r);}clearTimeout(p.reconnectTimer);p.reconnectTimer=setTimeout(()=>{if(p.ws)return;p.reconnectTimer=null;const i=r.players.indexOf(p);if(i>=0)r.players.splice(i,1);if(r.hostId===p.userId)r.hostId=r.players.find(x=>x.ws)?.userId||r.players[0]?.userId;if(!r.players.length)destroy(r);else{prune(r);broadcast(r);}pushTables();},RECONNECT_GRACE_MS);broadcast(r);}}});
 });
 setInterval(()=>{for(const ws of wss.clients){if(!ws.isAlive){ws.terminate();continue;}ws.isAlive=false;ws.ping();}},25000).unref();
 initDb().then(()=>server.listen(PORT,()=>console.log(`blackJ online listening on ${PORT}`))).catch(e=>{console.error('Database initialization failed:',e);process.exit(1);});
