@@ -41,8 +41,9 @@ function safeEqual(a,b){
 }
 function adminOnly(req,res,next){
   const token=String(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
-  const expiry=adminSessions.get(token);
-  if(!expiry||expiry<Date.now()){adminSessions.delete(token);return res.status(401).json({error:'Admin login required.'});}
+  const session=adminSessions.get(token);
+  if(!session||session.expiresAt<Date.now()){adminSessions.delete(token);return res.status(401).json({error:'Admin login required.'});}
+  req.adminUsername=session.username;
   next();
 }
 async function adminAudit(actor,action,targetType,targetId,reason,details={}){
@@ -60,7 +61,7 @@ app.post('/api/admin/login',async(req,res)=>{
     return res.status(401).json({error:'Incorrect username or password.'});
   }
   adminAttempts.delete(ip);
-  const token=crypto.randomBytes(32).toString('hex');adminSessions.set(token,now+ADMIN_SESSION_MS);
+  const token=crypto.randomBytes(32).toString('hex');adminSessions.set(token,{username,expiresAt:now+ADMIN_SESSION_MS});
   res.set('Cache-Control','no-store').json({token,expiresIn:ADMIN_SESSION_MS});
 });
 app.post('/api/admin/logout',adminOnly,(req,res)=>{
@@ -83,39 +84,46 @@ app.get('/api/admin/audit',adminOnly,async(_req,res)=>{
   const q=await pool.query('SELECT id,actor,action,target_type,target_id,reason,details,created_at FROM bj_admin_audit ORDER BY id DESC LIMIT 100');res.json({entries:q.rows});
 });
 app.post('/api/admin/players/:id/adjust',adminOnly,async(req,res)=>{
-  const id=String(req.params.id), amount=Number(req.body?.amount), reason=String(req.body?.reason||'').trim().slice(0,300);
-  if(!/^\\d+$/.test(id)||!Number.isFinite(amount)||Math.abs(amount)>100000000||!reason)return res.status(400).json({error:'Enter a valid adjustment and reason.'});
+  const id=String(req.params.id), amount=Number(req.body?.amount), reason=String(req.body?.reason||'').trim().slice(0,500);
+  if(!/^\\d+$/.test(id)||!Number.isFinite(amount)||Math.abs(amount)>100000000||!reason||reason.length>500)return res.status(400).json({error:'Enter a valid adjustment and a justification of up to 500 characters.'});
   const c=await pool.connect();try{await c.query('BEGIN');
+    const before=await c.query('SELECT username,bankroll FROM bj_users WHERE id=$1 FOR UPDATE',[id]);
+    if(!before.rows[0]){await c.query('ROLLBACK');return res.status(404).json({error:'Player not found.'});}
     const q=await c.query('UPDATE bj_users SET bankroll=bankroll+$1 WHERE id=$2 AND bankroll+$1>=0 RETURNING id,username,bankroll,wins,losses,pushes,net',[money(amount),id]);
-    if(!q.rows[0]){await c.query('ROLLBACK');return res.status(400).json({error:'Player not found or adjustment would make bankroll negative.'});}
-    await c.query('INSERT INTO bj_admin_audit(actor,action,target_type,target_id,reason,details) VALUES($1,$2,$3,$4,$5,$6)',['admin','bankroll_adjustment','player',id,reason,{amount:money(amount),username:q.rows[0].username}]);
+    if(!q.rows[0]){await c.query('ROLLBACK');return res.status(400).json({error:'Adjustment would make bankroll negative.'});}
+    await c.query('INSERT INTO bj_admin_audit(actor,action,target_type,target_id,reason,details) VALUES($1,$2,$3,$4,$5,$6)',[req.adminUsername,'bankroll_adjustment','player',id,reason,{username:q.rows[0].username,amount:money(amount),before:{bankroll:money(before.rows[0].bankroll)},after:{bankroll:money(q.rows[0].bankroll)}}]);
     await c.query('COMMIT');res.json({player:{...q.rows[0],id:String(q.rows[0].id),bankroll:money(q.rows[0].bankroll)}});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 });
 app.post('/api/admin/players/:id/reset',adminOnly,async(req,res)=>{
-  const id=String(req.params.id),reason=String(req.body?.reason||'').trim().slice(0,300);
-  if(!/^\\d+$/.test(id)||!reason)return res.status(400).json({error:'A reason is required.'});
-  const q=await pool.query('UPDATE bj_users SET wins=0,losses=0,pushes=0,net=0 WHERE id=$1 RETURNING id,username',[id]);
-  if(!q.rows[0])return res.sendStatus(404);
-  await adminAudit('admin','stats_reset','player',id,reason,{username:q.rows[0].username});res.json({ok:true});
+  const id=String(req.params.id),reason=String(req.body?.reason||'').trim().slice(0,500);
+  if(!/^\\d+$/.test(id)||!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
+  const c=await pool.connect();try{await c.query('BEGIN');
+    const before=await c.query('SELECT username,wins,losses,pushes,net FROM bj_users WHERE id=$1 FOR UPDATE',[id]);
+    if(!before.rows[0]){await c.query('ROLLBACK');return res.sendStatus(404);}
+    await c.query('UPDATE bj_users SET wins=0,losses=0,pushes=0,net=0 WHERE id=$1',[id]);
+    await c.query('INSERT INTO bj_admin_audit(actor,action,target_type,target_id,reason,details) VALUES($1,$2,$3,$4,$5,$6)',[req.adminUsername,'stats_reset','player',id,reason,{username:before.rows[0].username,before:{wins:Number(before.rows[0].wins),losses:Number(before.rows[0].losses),pushes:Number(before.rows[0].pushes),net:money(before.rows[0].net)},after:{wins:0,losses:0,pushes:0,net:0}}]);
+    await c.query('COMMIT');res.json({ok:true});
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 });
 app.post('/api/admin/players/:id/suspend',adminOnly,async(req,res)=>{
-  const id=String(req.params.id),reason=String(req.body?.reason||'').trim().slice(0,300),suspended=req.body?.suspended===true;
-  if(!/^\\d+$/.test(id)||!reason)return res.status(400).json({error:'A reason is required.'});
-  const exists=await pool.query('SELECT username FROM bj_users WHERE id=$1',[id]);if(!exists.rows[0])return res.sendStatus(404);
+  const id=String(req.params.id),reason=String(req.body?.reason||'').trim().slice(0,500),suspended=req.body?.suspended===true;
+  if(!/^\\d+$/.test(id)||!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
+  const exists=await pool.query('SELECT u.username,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u WHERE u.id=$1',[id]);if(!exists.rows[0])return res.sendStatus(404);
+  if(Boolean(exists.rows[0].suspended)===suspended)return res.status(409).json({error:'The player already has that access status.'});
   if(suspended){await pool.query('INSERT INTO bj_user_suspensions(user_id,reason) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET reason=EXCLUDED.reason',[id,reason]);await pool.query('DELETE FROM bj_sessions WHERE user_id=$1',[id]);}
   else await pool.query('DELETE FROM bj_user_suspensions WHERE user_id=$1',[id]);
   if(suspended)for(const ws of wss?.clients||[])if(ws.user&&String(ws.user.id)===id)ws.close(4003,'Account suspended');
-  await adminAudit('admin',suspended?'player_suspended':'player_unsuspended','player',id,reason,{username:exists.rows[0].username});res.json({ok:true,suspended});
+  await adminAudit(req.adminUsername,suspended?'player_suspended':'player_unsuspended','player',id,reason,{username:exists.rows[0].username,before:{suspended:Boolean(exists.rows[0].suspended)},after:{suspended}});res.json({ok:true,suspended});
 });
 app.post('/api/admin/tables/:code/end',adminOnly,async(req,res)=>{
-  const code=String(req.params.code||'').toUpperCase(),reason=String(req.body?.reason||'').trim().slice(0,300),r=rooms.get(code);
+  const code=String(req.params.code||'').toUpperCase(),reason=String(req.body?.reason||'').trim().slice(0,500),r=rooms.get(code);
   if(!r||!r.isPublic)return res.status(404).json({error:'Public table not found.'});
-  if(!reason)return res.status(400).json({error:'A reason is required.'});
+  if(!reason||reason.length>500)return res.status(400).json({error:'A justification of up to 500 characters is required.'});
   if(r.settling)return res.status(409).json({error:'This round is settling. Try again once settlement has finished.'});
   const players=[...r.players];destroy(r);
   for(const p of players)if(p.ws){p.ws.roomCode=null;send(p.ws,'adminEnded',{message:'This public table was ended by an administrator. The unfinished round was voided; no chips or stats were changed.'});}
-  await adminAudit('admin','public_table_ended','table',code,reason,{players:players.map(p=>p.name),phase:r.phase,voidedRound:busyRound(r)});
+  await adminAudit(req.adminUsername,'public_table_ended','table',code,reason,{players:players.map(p=>p.name),before:{phase:r.phase,playerCount:players.length},after:{status:'ended'},voidedRound:busyRound(r)});
   pushTables();res.json({ok:true});
 });
 
