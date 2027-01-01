@@ -205,7 +205,9 @@ function schedule(r){
   if(!ready){clearTimeout(r.dealTimer);r.dealAt=0;}
   else{
     // Deal at once when everyone has bet or sat out; otherwise give the others BET_MS.
-    const wait=r.players.some(p=>p.ws&&!p.bet&&!p.sitting&&p.bankroll>=1)?BET_MS:DEAL_MS;
+    const baseWait=r.players.some(p=>p.ws&&!p.bet&&!p.sitting&&p.bankroll>=1)?BET_MS:DEAL_MS;
+    // Keep settled results visible for 2 seconds: the usual 500ms deal pause plus 1.5s to read the outcome.
+    const wait=r.settledAt?Math.max(baseWait,2000-(Date.now()-r.settledAt)):baseWait;
     if(!r.dealAt||r.dealWait!==wait){clearTimeout(r.dealTimer);r.dealWait=wait;r.dealAt=Date.now()+wait;r.dealTimer=setTimeout(()=>{r.dealAt=0;try{startRound(r);}catch(e){r.note=e.message;broadcast(r);}},wait);}
   }
 }
@@ -254,13 +256,13 @@ async function settle(r){
     const refreshed=await pool.query('SELECT id,username,bankroll,wins,losses,pushes,net FROM bj_users WHERE id=$1',[p.userId]);
     if(refreshed.rows[0]){p.bankroll=money(refreshed.rows[0].bankroll);if(p.ws){p.ws.user=profile(refreshed.rows[0]);send(p.ws,'profile',{profile:profile(refreshed.rows[0])});}}
   }
-  r.settling=false;r.phase='settled';r.currentPlayerId=null;r.note=dn?'Dealer has blackjack.':dt>21?'Dealer busts.':dt<17?'All hands are out, so the dealer does not draw.':'Dealer has '+dt+'.';for(const p of r.players){p.last=p.hands.length?p.hands.map(h=>`${h.result.label} ${h.result.net>=0?'+':''}${h.result.net.toFixed(2)}`).join(', '):null;if(p.nextBet!=null){p.bet=p.nextBet;p.nextBet=null;}if(p.bet>p.bankroll)p.bet=0;}prune(r);broadcast(r);
+  r.settling=false;r.phase='settled';r.settledAt=Date.now();r.currentPlayerId=null;r.note=dn?'Dealer has blackjack.':dt>21?'Dealer busts.':dt<17?'All hands are out, so the dealer does not draw.':'Dealer has '+dt+'.';for(const p of r.players){p.last=p.hands.length?p.hands.map(h=>`${h.result.label} ${h.result.net>=0?'+':''}${h.result.net.toFixed(2)}`).join(', '):null;if(p.nextBet!=null){p.bet=p.nextBet;p.nextBet=null;}if(p.bet>p.bankroll)p.bet=0;}prune(r);broadcast(r);
 }
 function startRound(r){
   if(r.phase!=='lobby'&&r.phase!=='settled')throw Error('A round is already in progress.');
   const betting=r.players.filter(p=>p.ws&&p.bet>0&&p.bet<=p.bankroll);
   if(betting.length<2)throw Error('At least two players need to place a bet.');
-  clearTimeout(r.dealTimer);r.dealAt=0;
+  clearTimeout(r.dealTimer);r.dealAt=0;r.settledAt=0;
   if(r.dealer.length)r.discard.push(...r.dealer);
   for(const p of r.players)for(const h of p.hands)r.discard.push(...h.cards);
   r.dealer=[];for(const p of r.players)p.hands=[];
