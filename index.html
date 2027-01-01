@@ -1299,4 +1299,11 @@ body.table-mode #handBar{position:fixed;left:50%;bottom:8px;transform:translateX
 @keyframes twentyOneTag{0%{opacity:0;translate:0 5px}20%{opacity:1}100%{opacity:0;translate:0 -9px}}
 @media(prefers-reduced-motion:reduce){.hand.twenty-one-celebrate,.hand.twenty-one-celebrate::after{animation:none}.hand.twenty-one-celebrate::after{opacity:1}}
 </style>
+
+<style>
+/* Offline player selection uses the page's natural scroll, never a nested scroll area. */
+#actions:has(.bet-seat-wrap){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;overflow-y:visible!important;overscroll-behavior:auto!important}
+#actions:has(.bet-seat-wrap) .bet-seat-wrap,
+#actions:has(.bet-seat-wrap) .bet-seat{overflow:visible!important}
+</style>
 </body></html>
