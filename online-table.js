@@ -219,9 +219,11 @@ renderOnlineRoom = function () {
   clearInterval(clock);
   view.hidden = !r;
   if (!r) { view.innerHTML = ''; return; }
-  const me = r.players.find(p => p.userId === onlineUserId);
+  // Normalize IDs: API payloads can represent the same user ID as a number
+  // in the room state and a string in the authenticated profile.
+  const me = r.players.find(p => String(p.userId) === String(onlineUserId));
   const open = r.phase === 'lobby' || r.phase === 'settled';
-  const mine = r.phase === 'play' && r.currentUserId === onlineUserId;
+  const mine = r.phase === 'play' && String(r.currentUserId) === String(onlineUserId);
   const n = r.players.length;
   const seats = r.players.map((p, i) => {
     const x = n === 1 ? 50 : 10 + 80 * i / (n - 1), y = 62 - Math.pow((x - 50) / 40, 2) * 20;
