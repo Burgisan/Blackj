@@ -11,3 +11,5 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      - key: ADSENSE_CLIENT
+        value: ca-pub-2825005091394558
