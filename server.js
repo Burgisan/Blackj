@@ -40,7 +40,7 @@ function safeEqual(a,b){
   return x.length===y.length && crypto.timingSafeEqual(x,y);
 }
 function adminOnly(req,res,next){
-  const token=String(req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+  const token=String(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
   const expiry=adminSessions.get(token);
   if(!expiry||expiry<Date.now()){adminSessions.delete(token);return res.status(401).json({error:'Admin login required.'});}
   next();
@@ -64,11 +64,11 @@ app.post('/api/admin/login',async(req,res)=>{
   res.set('Cache-Control','no-store').json({token,expiresIn:ADMIN_SESSION_MS});
 });
 app.post('/api/admin/logout',adminOnly,(req,res)=>{
-  const token=String(req.headers.authorization||'').replace(/^Bearer\\s+/i,'');adminSessions.delete(token);res.json({ok:true});
+  const token=String(req.headers.authorization||'').replace(/^Bearer\s+/i,'');adminSessions.delete(token);res.json({ok:true});
 });
 app.get('/api/admin/overview',adminOnly,async(_req,res)=>{
   const [users,tables,counts]=await Promise.all([
-    pool.query('SELECT u.id,u.username,u.bankroll,u.wins,u.losses,u.pushes,u.net,u.created_at,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u ORDER BY bankroll DESC,net DESC LIMIT 20'),
+    pool.query('SELECT u.id,u.username,u.bankroll,u.wins,u.losses,u.pushes,u.net,u.created_at,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u ORDER BY bankroll DESC,net DESC LIMIT 100'),
     Promise.resolve(tableList().map(t=>({...t,phase:rooms.get(t.code)?.phase||'unknown'}))),
     pool.query('SELECT COUNT(*)::int AS players,COALESCE(SUM(bankroll),0)::numeric(14,2) AS chips FROM bj_users')
   ]);
