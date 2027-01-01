@@ -1314,4 +1314,18 @@ body.table-mode #handBar{position:fixed;left:50%;bottom:8px;transform:translateX
 body.table-mode #centerDealControls{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
 @media(max-width:700px){#centerDealControls{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}.center-deal{min-height:46px}}
 </style>
+
+<script>
+// Dismiss the Settings popover when interaction starts anywhere outside it.
+(()=>{
+ const settings=document.querySelector('.utility-menu');
+ if(!settings)return;
+ document.addEventListener('pointerdown',event=>{
+  if(settings.open&&!settings.contains(event.target))settings.open=false;
+ },true);
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&settings.open){settings.open=false;settings.querySelector('summary')?.focus();}
+ });
+})();
+</script>
 </body></html>
