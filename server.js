@@ -25,8 +25,11 @@ async function adsFor(userId){
   return {chips:AD_CHIPS,left:Math.max(0,AD_DAILY-Number(q.rows[0].n))};
 }
 app.use(express.json({ limit: '16kb' }));
-app.get('/', (_req, res) => res.sendFile(__dirname + '/index.html'));
-app.get('/online-table.js', (_req, res) => res.sendFile(__dirname + '/online-table.js'));
+// Keep the app shell and its small first-party assets in sync after deploys.
+const freshAsset = { maxAge: 0, lastModified: false, etag: false, cacheControl: false };
+app.get('/', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(__dirname + '/index.html', freshAsset));
+app.get('/online-table.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(__dirname + '/online-table.js', freshAsset));
+app.get('/favicon.svg', (_req, res) => res.type('image/svg+xml').set('Cache-Control', 'no-store').sendFile(__dirname + '/favicon.svg', freshAsset));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'blackJ online' }));
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, path: '/ws', maxPayload: 16 * 1024 });
