@@ -21,6 +21,11 @@ window.adBreak = window.adConfig = function(options) {
 :root{--felt:#14445a;--deep:#0c2c3c;--ink:#f1f6f4;--brass:#d9b25f;--card:#fdfcf8;--red:#b3202e;--black:#17202a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+#stage,#stage *{cursor:default}
+button,[role="button"]{cursor:pointer}
+button:disabled{cursor:default}
 body{margin:0;background:radial-gradient(circle at 50% 0,var(--felt),var(--deep) 85%);min-height:100vh;color:var(--ink);font:15px/1.45 'Libre Caslon Text',Georgia,serif;text-align:center}
 main{max-width:980px;margin:auto;padding:12px}
 h1{font-size:22px;margin:4px}
