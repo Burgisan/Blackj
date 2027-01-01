@@ -180,6 +180,18 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 .shoe-option{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
 .shoe-option input{accent-color:#b9d7c2}
 @media(max-width:700px){.shoe-option{font-size:10px}}
+
+/* Compact mobile table mode: keep the full game inside the viewport. */
+@media(max-width:700px), (pointer:coarse) and (max-width:1024px){
+ body.table-mode{height:100dvh;height:100svh;overflow:hidden}
+ body.table-mode main{height:calc(100dvh - 72px);height:calc(100svh - 72px);overflow:hidden;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:2px}
+ body.table-mode #stage{min-height:0;height:100%;overflow:hidden}
+ body.table-mode #actions{height:auto;min-height:0;max-height:none;overflow:hidden;overscroll-behavior:none;padding:2px 0;gap:4px}
+ body.table-mode #actions button{min-height:36px;padding:5px 8px}
+ body.table-mode #bankrollBoard{max-height:64px;overflow:hidden}
+}
+.site-footer{max-width:980px;margin:12px auto 0;padding:12px 16px 22px;text-align:center;color:#a9bbc0;font:12px/1.5 system-ui,sans-serif}
+.site-footer a{color:inherit;margin:0 8px}
 </style></head><body><main>
 <h1>Blackjack</h1>
 <div class="bar">
@@ -189,7 +201,7 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 <button id="view" aria-pressed="false">Whole table</button>
 <button id="tableMode" aria-pressed="false">Table mode</button>
 <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Show move log</button>
-<button id="onlineOpen" class="go" type="button">Online multiplayer</button> <small><a href="/impressum" target="_blank" style="color:inherit">Impressum</a> · <a href="/datenschutz" target="_blank" style="color:inherit">Privacy</a></small>
+<button id="onlineOpen" class="go" type="button">Online multiplayer</button>
 <label id="keepPlayingLabel" class="keep-playing" hidden><input id="keepPlaying" type="checkbox" onchange="toggleKeepPlaying(this.checked)">Keep playing</label><label id="keepSpeedWrap" class="keep-speed" hidden>Speed <select id="keepSpeed" aria-label="AI auto-play speed" onchange="setKeepPlayingSpeed(this.value)"><option value="1">1×</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
 </div>
 <div id="stage"><div id="centerDealControls" class="center-deal-controls" hidden><button id="centerDeal" class="center-deal" type="button" onclick="deal()" aria-label="Deal (W)" title="Deal (W)">DEAL · W</button></div><div id="world"><div class="felt"></div><section id="dealer"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section></div></div>
@@ -199,6 +211,7 @@ body.table-mode .hands.multi .c{width:31px;height:46px;margin-left:-17px;font-si
 <section id="chatPanel" hidden aria-label="Table move log"><div id="chatHead">Table chat · player and dealer moves</div><div id="chatEntries" role="log" aria-live="polite" aria-relevant="additions"></div></section>
 <p>Dealer stands on all 17s. Blackjack pays 3:2, insurance 2:1. Double on any two cards, including after a split. Split up to four hands; split aces get one card each. Late surrender. Set a bet to 0 to sit a seat out. Choose 1–6 seats before dealing; seats 2–6 start as AI. Each seat can be Human, cautious gAI, standard AI, bold dAI or pAI (advanced blackjack strategy with Hi-Lo card counting and cautious count-based betting).</p>
 </main>
+<footer class="site-footer"><a href="/impressum" target="_blank">Impressum</a><a href="/datenschutz" target="_blank">Privacy policy</a><a href="/terms" target="_blank">Terms</a></footer>
 
 <style>
 #onlinePanel{position:fixed;z-index:100;inset:0;background:rgba(2,10,15,.96);backdrop-filter:blur(9px);overflow:auto;padding:clamp(12px,3vw,30px);text-align:left;font-family:system-ui,sans-serif;color:#edf4f1}
