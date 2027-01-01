@@ -60,18 +60,19 @@ window.adsbygoogle = window.adsbygoogle || [];
 window.adBreak = window.adConfig = function (options) {
   (window.adsbygoogle = window.adsbygoogle || []).push(options);
 };
-let adsReady = false, adPlacementPending = false, lastAdStatus = 'not requested';
+let adsReady = false, adPlacementPending = false, rewardJustViewed = false, lastAdStatus = 'not requested';
 function prepareAd() {
   if (!adsReady || typeof window.adBreak !== 'function' || adPlacementPending) return;
   showAd = null;
   adPlacementPending = true;
   window.adBreak({type: 'reward', name: 'lobby-chips',
     beforeReward: show => { showAd = show; },
-    adViewed: () => { onReward?.(); },
+    adViewed: () => { rewardJustViewed = true; const reward = onReward; onReward = null; reward?.(); },
     adDismissed: () => note('The ad was closed early, so no chips were added.'),
     adBreakDone: info => {
       adPlacementPending = false;
       lastAdStatus = info?.breakStatus || 'unknown';
+      if (rewardJustViewed) { rewardJustViewed = false; setTimeout(prepareAd, 0); }
     }});
 }
 function loadAds() {
@@ -115,7 +116,7 @@ window.watchAd = (reward, started) => {
       'Google placement status: ' + lastAdStatus + '.';
     return note(status + ' This can mean no suitable ad was available, the placement was capped, or the publisher is not enabled for H5 Games ads. Try again shortly.');
   }
-  onReward = () => { reward(); setTimeout(prepareAd, 0); };
+  onReward = () => { reward(); };
   started?.(); const show = showAd; showAd = null; show();
 };
 function showAdButton() {
