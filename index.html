@@ -827,6 +827,87 @@ input,select{min-height:38px;padding:8px 11px;background:#0d1b14;border-color:#2
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 </style>
+<style>
+/* blackJ trading-terminal direction: no felt, brass, casino trim or decorative casino lighting. */
+:root{
+ --felt:#111821;--deep:#0b1016;--ink:#e7edf5;--brass:#4f8cff;
+ --line:#273342;--casino-muted:#8b98a9;--card:#f7f9fc;
+ color-scheme:dark;
+}
+html,body{background:#0b1016;color:#e7edf5;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:#0b1016;font-size:14px;letter-spacing:0;text-align:left}
+main{max-width:1240px;padding:18px clamp(12px,2.4vw,30px) 28px}
+.app-header{min-height:56px;margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid #202b38;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand-mark{font-family:inherit;font-size:21px;font-weight:800;letter-spacing:-.045em;color:#f1f5f9}
+.brand-symbol{width:25px;height:25px;filter:grayscale(1) brightness(1.7)}
+.header-tools,.bar{gap:8px}
+button,select,input{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:0;border:1px solid #2a3645;border-radius:8px;background:#151e29;color:#e7edf5;box-shadow:none;transition:background .14s ease,border-color .14s ease}
+button{min-height:36px;padding:8px 13px}
+button:hover:not(:disabled){background:#202c3a;border-color:#43556b;transform:none}
+button:active:not(:disabled){background:#263548}
+button.go,#actions button.go,.center-deal,#handBar button.go{background:#3978e8;border-color:#3978e8;color:#fff;font-weight:750;box-shadow:none}
+button.go:hover:not(:disabled),#actions button.go:hover:not(:disabled){background:#4b88f5;border-color:#4b88f5}
+button:disabled{opacity:.34}
+input,select{min-height:36px;padding:7px 10px;background:#0f161f;border-color:#2a3645}
+#stage{height:clamp(440px,65vh,640px);border:1px solid #202c39;border-radius:12px;background:#101720;box-shadow:none;overflow:hidden}
+.felt{display:none!important}
+#world{background:transparent}
+#dealer,.seat{font-family:inherit;text-shadow:none}
+#dealer{color:#e7edf5}
+.seat{border:1px solid #2a3645;border-radius:10px;background:#151e29;padding:9px 10px;color:#e7edf5;box-shadow:none;font-size:12px}
+.seat.on{border-color:#4f8cff;background:#19283b;box-shadow:0 0 0 1px #4f8cff26}
+.seat-wager{color:#94a1b2}
+.seat-wager strong{color:#dbe5f1}
+.c{border-radius:6px;box-shadow:0 2px 6px #0005}
+#bankrollBoard{background:#121a24;border:1px solid #263342;border-radius:10px;color:#e7edf5;box-shadow:none}
+#msg{color:#aab7c7;font-family:inherit;font-weight:550;font-size:13px;text-align:center}
+#actions{gap:8px;margin:10px auto 14px;justify-content:center;align-items:center}
+#actions button{min-height:40px;padding:8px 15px}
+#actions input,#actions select{min-height:36px}
+.bet-seat-wrap{border:1px solid #263342;border-radius:9px;background:#121a24;padding:9px 11px}
+.bet-seat{color:#e7edf5}
+#handBar{background:#0d141d;border-top:1px solid #263342;backdrop-filter:blur(14px);padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}
+#handBar button{border:1px solid #2a3645;background:#17212d;color:#e7edf5;border-radius:8px;min-height:42px}
+#handBar button.go{background:#3978e8;color:#fff;border-color:#3978e8}
+#centerDealControls .center-deal{font:750 13px/1 system-ui,sans-serif;letter-spacing:0;min-height:44px;border-radius:8px}
+.keep-playing,.keep-speed{background:#141e29;border:1px solid #2a3645;color:#b9c5d3;box-shadow:none}
+#chatPanel{background:#111923;border:1px solid #2a3645;border-radius:10px;box-shadow:0 14px 40px #0009}
+#chatHead{border-color:#263342;color:#dce5ef}
+.rules-disclosure{color:#8e9bad;border-color:#263342}
+.site-footer{font-family:inherit;color:#7e8b9b}
+.site-footer a{color:#8e9bad}
+#onlinePanel{background:rgba(7,11,16,.88);backdrop-filter:blur(16px);font-family:inherit;color:#e7edf5}
+#onlinePanel .online-shell{max-width:760px;padding:clamp(16px,3vw,26px);border:1px solid #293543;border-radius:12px;background:#111923;box-shadow:0 24px 70px #000a}
+#onlinePanel .lb-head{border-color:#263342}
+#onlinePanel .lb-head h2{color:#f1f5f9;font-family:inherit;font-size:22px;font-weight:800;letter-spacing:-.045em}
+#onlinePanel .online-card,#onlinePanel .lb-wallet{background:#151f2a;border:1px solid #2a3645;border-radius:10px}
+#onlinePanel .online-muted,#onlinePanel .online-note,#onlinePanel .online-shell small{color:#8e9bad}
+#onlinePanel .online-shell button{min-height:38px;padding:8px 13px;border:1px solid #2a3645;border-radius:8px;background:#182330;color:#e7edf5;font-family:inherit;font-weight:650;box-shadow:none}
+#onlinePanel .online-shell button:hover:not(:disabled){background:#223143;border-color:#43556b}
+#onlinePanel .online-shell button.go,#onlinePanel .online-shell .lb-play{background:#3978e8;border-color:#3978e8;color:white;font-weight:750}
+#onlinePanel .online-shell button.go:hover:not(:disabled),#onlinePanel .online-shell .lb-play:hover:not(:disabled){background:#4b88f5}
+#onlinePanel .online-shell input:not([type=checkbox]){background:#0d141d;border:1px solid #2a3645;border-radius:8px;color:#f1f5f9}
+#onlinePanel .lb-tabs{border-color:#263342}
+#onlinePanel .lb-tabs button[aria-selected=true]{border-bottom-color:#4f8cff;color:#fff}
+#onlinePanel .online-room-code{color:#8fb6ff}
+#onlinePanel .online-status{color:#aab7c7}
+#onlinePanel .online-error{color:#ff8585}
+#onlinePanel .online-success{color:#35d49a}
+#onlinePanel .online-player,#onlinePanel .online-leader-row{border-color:#263342}
+#onlinePanel .online-cardface{border-radius:6px;box-shadow:0 2px 6px #0005}
+#onlinePanel .lb-menu > div{background:#151f2a;border-color:#2a3645}
+@media(max-width:700px){
+ main{padding:10px 8px 16px}
+ .app-header{min-height:44px;margin-bottom:8px;padding-bottom:8px}
+ #stage{height:clamp(300px,52dvh,500px);min-height:300px;border-radius:9px}
+ .seat{padding:5px 4px;border-radius:8px}
+ #actions{gap:6px;margin:7px auto 10px}
+ #actions button{min-height:38px;padding:7px 10px}
+ #onlinePanel{padding:10px}
+ #onlinePanel .online-shell{max-width:560px;padding:14px;border-radius:10px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+</style>
 </head><body><main>
 <header class="app-header">
  <a class="brand-mark" href="/" aria-label="blackJ home"><img class="brand-symbol" src="/favicon.svg" alt=""><span>blackJ</span></a>
