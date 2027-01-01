@@ -300,23 +300,29 @@ select,input{background:#101d19;border-color:#35483f}
 @media(max-width:620px){#onlinePanel{padding:10px}#onlinePanel .online-shell{max-width:560px}}
 </style>
 </head><body><main>
-<h1>Blackjack</h1>
-<div class="bar">
-<label>Decks <select id="decks"></select></label>
-<span id="left"></span>
-<label class="shoe-option"><input id="autoShuffle" type="checkbox" checked> Shuffle full shoe at ⅔ used</label>
-<button id="view" aria-pressed="false">Whole table</button>
-<button id="tableMode" aria-pressed="false">Table mode</button>
-<button id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Show move log</button>
-<button id="onlineOpen" class="go" type="button">Online multiplayer</button>
-<label id="keepPlayingLabel" class="keep-playing" hidden><input id="keepPlaying" type="checkbox" onchange="toggleKeepPlaying(this.checked)">Keep playing</label><label id="keepSpeedWrap" class="keep-speed" hidden>Speed <select id="keepSpeed" aria-label="AI auto-play speed" onchange="setKeepPlayingSpeed(this.value)"><option value="1">1×</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
-</div>
+<header class="app-header">
+ <a class="brand-mark" href="/" aria-label="blackJ home"><span class="brand-symbol">bJ</span><span>blackJ</span></a>
+ <div class="header-tools">
+  <details class="utility-menu">
+   <summary>Settings</summary>
+   <div class="utility-content">
+    <label>Decks <select id="decks"></select></label><span id="left"></span>
+    <label class="shoe-option"><input id="autoShuffle" type="checkbox" checked> Auto-shuffle at ⅔ used</label>
+    <button id="view" aria-pressed="false">Whole table</button><button id="tableMode" aria-pressed="false">Table mode</button>
+    <button id="chatToggle" aria-controls="chatPanel" aria-expanded="false">Show move log</button>
+    <label id="keepPlayingLabel" class="keep-playing" hidden><input id="keepPlaying" type="checkbox" onchange="toggleKeepPlaying(this.checked)"> Auto-play</label>
+    <label id="keepSpeedWrap" class="keep-speed" hidden>Speed <select id="keepSpeed" aria-label="AI auto-play speed" onchange="setKeepPlayingSpeed(this.value)"><option value="1">1×</option><option value="10">10×</option><option value="100">100×</option><option value="1000">1000×</option></select></label>
+   </div>
+  </details>
+  <button id="onlineOpen" class="go multiplayer-link" type="button">Multiplayer</button>
+ </div>
+</header>
 <div id="stage"><div id="centerDealControls" class="center-deal-controls" hidden><button id="centerDeal" class="center-deal" type="button" onclick="deal()" aria-label="Deal (W)" title="Deal (W)">DEAL · W</button></div><div id="world"><div class="felt"></div><section id="dealer"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section><section class="seat"></section></div></div>
 <aside id="bankrollBoard" aria-label="Live bankroll scoreboard"></aside>
 <p id="msg" aria-live="polite"></p>
 <div class="bar" id="actions"></div>
 <section id="chatPanel" hidden aria-label="Table move log"><div id="chatHead">Table chat · player and dealer moves</div><div id="chatEntries" role="log" aria-live="polite" aria-relevant="additions"></div></section>
-<p>Dealer stands on all 17s. Blackjack pays 3:2, insurance 2:1. Double on any two cards, including after a split. Split up to four hands; split aces get one card each. Late surrender. Set a bet to 0 to sit a seat out. Choose 1–6 seats before dealing; seats 2–6 start as AI. Each seat can be Human, cautious gAI, standard AI, bold dAI or pAI (advanced blackjack strategy with Hi-Lo card counting and cautious count-based betting).</p>
+<details class="rules-disclosure"><summary>Game rules</summary><p>Dealer stands on all 17s. Blackjack pays 3:2. Double on any two cards, including after a split. Split up to four hands; split aces get one card each. Late surrender is available. Set a bet to 0 to sit out. Seats 2–6 start as AI and can be switched between Human, standard AI, cautious gAI, bold dAI and pAI.</p></details>
 </main>
 <footer class="site-footer"><a href="/impressum" target="_blank">Impressum</a><a href="/datenschutz" target="_blank">Privacy policy</a><a href="/terms" target="_blank">Terms</a></footer>
 
@@ -854,9 +860,9 @@ function render(wait=true){
   else if(tableMode){const x=seatCount===1?500:110+780*i/(seatCount-1),dx=x-500,y=430-.00135*dx*dx,w=seatCount>=6?148:(seatCount===5?172:(seatCount===4?204:(seatCount===3?244:(seatCount===2?282:320))));el.style.width=w+'px';el.style.left=x+'px';el.style.top=y+'px';el.style.marginLeft=(-w/2)+'px';el.style.transform='none';}
   else{const w=seatWidth();el.style.width=w+'px';el.style.left='500px';el.style.top='90px';el.style.marginLeft=(-w/2)+'px';el.style.transform=`rotate(${seatAngle(i)}deg) translateY(${seatRadius()}px)`;}
   el.classList.toggle('on',phase!=='bet'&&i===pi);
-  el.innerHTML=`<b>${p.n} · ${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</b><br>Bankroll ${money(p.bank)}${p.ins?', insured '+p.ins:''}<br>Bet <span class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</span><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
+  el.innerHTML=`<b>${p.n}</b><span class="seat-type">${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':p.ai?'AI':'Human'}</span><div class="seat-wager">Bet <strong class="bet-value" style="color:${betTint(p)}">${money(p.bet)}</strong></div><div class="hands ${p.hands.length>1?'multi':''}">${p.hands.map((h,j)=>{const t=total(h.cards),res=h.res?`<br><span class="hand-result ${h.res.net>0?'win':h.res.net<0?'loss':'push'}">${h.res.label} ${signedMoney(h.res.net)}</span>`:'';return`<div class="hand ${phase==='play'&&i===pi&&j===hi?'on':''}"><div class="cards">${h.cards.map(card).join('')}</div>${t.soft&&t.t<21?'Soft ':''}${t.t}${h.res&&phase==='bet'?res:''}</div>`}).join('')}</div>`});
  let a='',turn=null;
- if(phase==='bet')a=`<label>Seats <select aria-label="Number of seats" onchange="setSeatCount(this.value)">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===seatCount?'selected':''}>${n}</option>`).join('')}</select></label>`+activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)">${p.ai?`<small>${p.dai?'dAI':p.gai?'gAI':p.pai?'pAI':'AI'} wager: ${money(p.bet)}${p.sitOutForRound?' · sitting out':''}</small>`:''}<small>Credit ${money(p.bank)} · min ${Math.min(5,Math.max(0,p.bank))}</small></label>${p.bank<5?btn('Watch ad: +100 ('+p.n+')',`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
+ if(phase==='bet')a=`<label>Seats <select aria-label="Number of seats" onchange="setSeatCount(this.value)">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===seatCount?'selected':''}>${n}</option>`).join('')}</select></label>`+activePlayers().map((p,i)=>`<div class="bet-seat-wrap"><label class="bet-seat">${p.n} <select aria-label="${p.n} controller" onchange="setController(${i},this.value)"><option value="human" ${!p.ai?'selected':''}>Human</option><option value="ai" ${p.ai&&!p.dai&&!p.gai&&!p.pai?'selected':''}>AI</option><option value="dai" ${p.dai?'selected':''}>dAI · Bold</option><option value="gai" ${p.gai?'selected':''}>gAI · Cautious</option><option value="pai" ${p.pai?'selected':''}>pAI · Pro</option></select> bet <input aria-label="${p.n} bet" type="number" min="0" max="${p.bank}" step="0.01" value="${Math.min(p.bet,p.bank)}" style="color:${betTint(p)};font-weight:700" onchange="setBet(${i},this.value)"><small>Available ${money(p.bank)}${p.sitOutForRound?' · sitting out':''}</small></label>${p.bank<5?btn('Watch ad: +100 ('+p.n+')',`topUp(${i})`):''}</div>`).join('')+(tableMode?'':btn('Deal (W)','deal()',!busy,'go'));
  else if(dealerRevealing||phase==='reveal')a='<span>Dealer is revealing…</span>';
  else if(phase==='ins')a=`${P[pi].n}: take insurance? ${btn('Insure','insure(true)',P[pi].bank>=P[pi].hands[0].bet/2)} ${btn('No insurance','insure(false)')}`;
  else{const p=P[pi],h=p.hands[hi],two=h.cards.length===2;a=p.ai?`<span>${p.n} is thinking…</span>`:'';turn={p,h,two}}
@@ -958,4 +964,119 @@ function renderOnlineRoom(){
 }
 if(onlineToken){$('onlineAuth').hidden=true;$('onlineGame').hidden=false;}
 
-</script><script src="/online-table.js"></script></body></html>
+</script><script src="/online-table.js"></script><style>
+/* blackJ — trading-terminal inspired redesign */
+:root{--ink:#eef2f7;--muted:#8792a2;--line:#252d39;--panel:#111720;--panel2:#171f2b;--canvas:#0b0f14;--blue:#4169ff;--blue2:#3156e8;color-scheme:dark}
+html,body{background:var(--canvas);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.012em}
+body{text-align:left;min-height:100vh;background:radial-gradient(ellipse at 50% -35%,#172131 0%,#0b0f14 58%)}
+main{max-width:1280px;padding:0 24px 24px;margin:0 auto}
+.app-header{height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);margin:0 0 24px}
+.brand-mark{display:flex;align-items:center;gap:10px;color:#f5f7fb;text-decoration:none;font-size:19px;font-weight:750;letter-spacing:-.05em}
+.brand-symbol{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--blue);color:white;font-size:13px;font-weight:800;letter-spacing:-.08em}
+.header-tools{display:flex;align-items:center;gap:10px}
+button,select,input{font:500 13px/1.2 system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:36px}
+button{cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+button:hover:not(:disabled){background:#202b3a;border-color:#46556b}
+button:active:not(:disabled){transform:translateY(1px)}
+button.go,.multiplayer-link{background:var(--blue);border-color:var(--blue);color:white;font-weight:650;box-shadow:none}
+button.go:hover:not(:disabled){background:var(--blue2);border-color:var(--blue2)}
+button:disabled{opacity:.35}
+input,select{background:#0e141d;border-color:#303a49}
+:focus-visible{outline:2px solid #7691ff;outline-offset:2px}
+.utility-menu{position:relative}
+.utility-menu summary{list-style:none;cursor:pointer;color:#c5ceda;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13px}
+.utility-menu summary::-webkit-details-marker{display:none}
+.utility-menu summary:after{content:"⌄";margin-left:9px;color:var(--muted)}
+.utility-content{position:absolute;z-index:60;right:0;top:calc(100% + 8px);min-width:245px;display:grid;gap:10px;padding:14px;background:#151d28;border:1px solid #303a49;border-radius:12px;box-shadow:0 16px 48px #0009;text-align:left}
+.utility-content label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#c5ceda}
+.utility-content .shoe-option{justify-content:flex-start;white-space:normal}
+.utility-content input[type=checkbox]{width:15px;min-height:15px;accent-color:var(--blue)}
+#stage{height:clamp(440px,65vh,620px);border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 40%,#182333 0%,#111923 56%,#0e141c 100%);box-shadow:0 12px 40px #0003;overflow:hidden}
+.felt{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;display:none}
+#dealer{font-size:13px;color:#aab5c5;font-weight:600;line-height:1.3}
+.seat{border:1px solid #2a3544;border-radius:12px;background:#141d29;padding:9px 8px;color:#e8edf5;box-shadow:0 5px 16px #0003;text-shadow:none;font-size:12px;line-height:1.35}
+.seat.on{border-color:#6382ff;background:#18243a;box-shadow:0 0 0 1px #4169ff44,0 8px 24px #0005}
+.seat b{font-size:12px;font-weight:650}
+.seat-type{display:inline-block;margin-left:6px;color:#8f9caf;font-size:10px}
+.seat-wager{margin:4px 0;color:#9aa7b8;font-size:11px}
+.seat-wager strong{font-size:13px}
+.c{border:1px solid #dfe4ec;border-radius:6px;background:#f8fafc;color:#17202a;box-shadow:0 3px 8px #0004}
+.c.r{color:#d23b50}
+.c.back{background:repeating-linear-gradient(135deg,#3b5ce5 0 4px,#2843b7 4px 8px);border:2px solid #e8edf6}
+#bankrollBoard{position:relative;left:auto;bottom:auto;width:100%;max-width:none;margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#111720;box-shadow:none;backdrop-filter:none;display:flex;align-items:center;gap:16px;pointer-events:none}
+#bankrollBoard .board-title{display:flex;flex-direction:column;gap:2px;min-width:90px;margin:0;color:#a7b3c4;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.08em}
+#bankrollBoard .board-title span:last-child{color:#667386;font-size:9px;letter-spacing:0}
+#bankrollBoard .board-row{display:flex;align-items:center;gap:12px;min-width:0;padding:0 12px;border:0;border-left:1px solid var(--line);font:12px/1.25 system-ui,sans-serif}
+#bankrollBoard .board-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dce3ed}
+#bankrollBoard .board-right{text-align:right;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+#bankrollBoard .board-meta{display:inline;margin-left:7px;color:#758296;font-size:10px}
+#bankrollBoard .board-meta.stat-positive,.hand-result.win{color:#2dc58a}
+#bankrollBoard .board-meta.stat-negative,.hand-result.loss{color:#f06b75}
+#bankrollBoard .board-meta.stat-neutral,.hand-result.push{color:#8792a2}
+#msg{min-height:20px;margin:8px 2px;color:#a8b4c5;font:500 13px/1.4 system-ui,sans-serif;text-align:center}
+#actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:10px;margin:12px 0}
+.bet-seat-wrap{min-width:168px;max-width:220px;flex:1 1 168px;gap:7px}
+.bet-seat-wrap>.bet-seat{width:100%;min-width:0;align-items:stretch;text-align:left;gap:8px;padding:12px;background:#111720;border:1px solid var(--line);border-radius:11px;font-size:12px}
+.bet-seat select{width:100%;min-height:32px;padding:6px 8px}
+.bet-seat input{width:100%;min-height:40px;padding:8px 10px;font-size:16px;font-weight:650}
+.bet-seat small{font-size:10px;color:#78869a}
+#actions>label{color:#aab5c5;font-size:12px}
+#handBar{position:sticky;left:auto;right:auto;bottom:0;z-index:50;display:flex;justify-content:center;gap:8px;max-width:560px;margin:18px auto 0;padding:10px;background:#111720;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px #0007}
+#handBar button{flex:1;height:46px;min-width:0;border-radius:9px;font-weight:650}
+#handBar button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+#handBar button.go:hover:not(:disabled){background:var(--blue2)}
+#centerDealControls{top:50%}
+.center-deal{min-width:132px;height:46px;border-radius:9px;background:var(--blue);border:1px solid var(--blue);color:white;box-shadow:none;font:650 13px/1 system-ui,sans-serif;letter-spacing:0}
+.center-deal:hover:not(:disabled){background:var(--blue2)}
+.keep-playing,.keep-speed{background:#151d28;border:1px solid var(--line);box-shadow:none;color:#cbd5e1}
+#chatPanel{max-width:760px;margin:12px auto;border:1px solid var(--line);border-radius:12px;background:#111720}
+#chatHead{color:#dce3ed;border-color:var(--line)}
+.chat-line{border-color:#222d3b}.chat-time{color:#758296}
+.rules-disclosure{max-width:760px;margin:18px auto 0;color:#8491a3;font-size:12px;text-align:left}
+.rules-disclosure summary{cursor:pointer;color:#9aa7b8}.rules-disclosure p{line-height:1.6}
+.site-footer{color:#657286;font-family:inherit}.site-footer a:hover{color:#b9c8ff}
+#onlinePanel{background:rgba(7,11,17,.94);backdrop-filter:blur(14px);color:var(--ink);font-family:inherit}
+#onlinePanel .online-shell{max-width:760px;padding:22px;border:1px solid var(--line);border-radius:14px;background:#111720;box-shadow:0 24px 70px #000a}
+#onlinePanel .lb-head{border-color:var(--line)}
+#onlinePanel .lb-head h2,#onlinePanel .online-card h3{color:#edf2f7}
+#onlinePanel .online-muted,#onlinePanel .online-note,#onlinePanel .online-shell small{color:#8792a2}
+#onlinePanel .online-shell button{font-family:inherit;color:#e7edf5;background:#182231;border:1px solid #303b4b;border-radius:8px;box-shadow:none}
+#onlinePanel .online-shell button.go,#onlinePanel .online-shell .lb-play{background:var(--blue);border-color:var(--blue);color:white}
+#onlinePanel .online-shell input:not([type=checkbox]){background:#0e141d;border-color:#303a49;color:var(--ink)}
+#onlinePanel .lb-wallet{background:#151e2a;border:1px solid var(--line);border-radius:12px}
+#onlinePanel .lb-tabs{border-color:var(--line)}
+#onlinePanel .lb-tabs button[aria-selected=true]{border-bottom-color:var(--blue);color:#fff}
+#onlinePanel .online-room-code,#onlinePanel .online-status{color:#b7c5ff}
+#onlinePanel .online-cardface{box-shadow:0 3px 8px #0004}
+@media(max-width:700px){
+ main{padding:0 12px 18px}.app-header{height:58px;margin-bottom:14px}
+ .brand-mark{font-size:17px}.header-tools{gap:7px}
+ .utility-content{position:fixed;top:64px;right:10px;left:10px;min-width:0}
+ #stage{height:clamp(390px,56dvh,520px);min-height:390px;border-radius:12px}
+ .seat{padding:5px 3px;font-size:10px}.seat b{font-size:10px}
+ .seat-wager{font-size:9px}.seat-wager strong{font-size:11px}
+ #bankrollBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px}
+ #bankrollBoard .board-title{grid-column:1/-1;min-width:0;display:flex;flex-direction:row;justify-content:space-between}
+ #bankrollBoard .board-row{border-left:0;border-top:1px solid var(--line);padding:5px 2px;gap:5px;font-size:10px}
+ #bankrollBoard .board-meta{font-size:9px}
+ #actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .bet-seat-wrap{min-width:0;max-width:none}.bet-seat-wrap>.bet-seat{padding:9px}
+ #handBar{position:sticky;bottom:0;max-width:none;margin:10px 0 0;padding:8px;gap:5px;border-radius:12px}
+ #handBar button{height:44px;padding:0 4px;font-size:12px}
+ #msg{text-align:center}.rules-disclosure{margin:14px 0}
+ #onlinePanel{padding:10px}#onlinePanel .online-shell{padding:14px}
+}
+@media(max-width:380px){.brand-mark{font-size:15px}.multiplayer-link{padding:8px 9px}.seat-type{margin-left:3px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+body.table-mode{height:100dvh;overflow:hidden}
+body.table-mode main{height:100dvh;display:flex;flex-direction:column;gap:6px;padding:6px 12px}
+body.table-mode .app-header{flex:0 0 48px;height:48px;margin:0}
+body.table-mode #stage{flex:1 1 auto;min-height:0;height:auto}
+body.table-mode #bankrollBoard{flex:0 0 auto;margin:2px 0}
+body.table-mode #msg{flex:0 0 auto;margin:0}
+body.table-mode #actions{flex:0 0 19vh;max-height:19vh;overflow:auto;margin:0}
+body.table-mode #handBar{flex:0 0 auto;margin:4px auto 0}
+body.table-mode .rules-disclosure{display:none}
+body.table-mode #chatPanel{position:fixed;z-index:70;right:12px;bottom:12px;width:min(760px,calc(100vw - 24px));max-height:42vh;margin:0}
+@media(max-width:700px){body.table-mode main{padding:5px;gap:4px}body.table-mode .app-header{flex-basis:44px;height:44px}body.table-mode #actions{flex-basis:20vh;max-height:20vh}body.table-mode #bankrollBoard{margin:0}}
+</style></body></html>
