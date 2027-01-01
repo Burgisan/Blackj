@@ -68,7 +68,7 @@ app.post('/api/admin/logout',adminOnly,(req,res)=>{
 });
 app.get('/api/admin/overview',adminOnly,async(_req,res)=>{
   const [users,tables,counts]=await Promise.all([
-    pool.query('SELECT id,username,bankroll,wins,losses,pushes,net,created_at FROM bj_users ORDER BY bankroll DESC,net DESC LIMIT 20'),
+    pool.query('SELECT u.id,u.username,u.bankroll,u.wins,u.losses,u.pushes,u.net,u.created_at,EXISTS(SELECT 1 FROM bj_user_suspensions s WHERE s.user_id=u.id) AS suspended FROM bj_users u ORDER BY bankroll DESC,net DESC LIMIT 20'),
     Promise.resolve(tableList().map(t=>({...t,phase:rooms.get(t.code)?.phase||'unknown'}))),
     pool.query('SELECT COUNT(*)::int AS players,COALESCE(SUM(bankroll),0)::numeric(14,2) AS chips FROM bj_users')
   ]);
@@ -246,7 +246,7 @@ async function settle(r){
     const refreshed=await pool.query('SELECT id,username,bankroll,wins,losses,pushes,net FROM bj_users WHERE id=$1',[p.userId]);
     if(refreshed.rows[0]){p.bankroll=money(refreshed.rows[0].bankroll);if(p.ws){p.ws.user=profile(refreshed.rows[0]);send(p.ws,'profile',{profile:profile(refreshed.rows[0])});}}
   }
-  r.phase='settled';r.currentPlayerId=null;r.note=dn?'Dealer has blackjack.':dt>21?'Dealer busts.':dt<17?'All hands are out, so the dealer does not draw.':'Dealer has '+dt+'.';for(const p of r.players){p.last=p.hands.length?p.hands.map(h=>`${h.result.label} ${h.result.net>=0?'+':''}${h.result.net.toFixed(2)}`).join(', '):null;if(p.nextBet!=null){p.bet=p.nextBet;p.nextBet=null;}if(p.bet>p.bankroll)p.bet=0;}prune(r);broadcast(r);
+  r.settling=false;r.phase='settled';r.currentPlayerId=null;r.note=dn?'Dealer has blackjack.':dt>21?'Dealer busts.':dt<17?'All hands are out, so the dealer does not draw.':'Dealer has '+dt+'.';for(const p of r.players){p.last=p.hands.length?p.hands.map(h=>`${h.result.label} ${h.result.net>=0?'+':''}${h.result.net.toFixed(2)}`).join(', '):null;if(p.nextBet!=null){p.bet=p.nextBet;p.nextBet=null;}if(p.bet>p.bankroll)p.bet=0;}prune(r);broadcast(r);
 }
 function startRound(r){
   if(r.phase!=='lobby'&&r.phase!=='settled')throw Error('A round is already in progress.');
